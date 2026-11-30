@@ -481,9 +481,15 @@ if ("fig5" %in% which_figs) {
   eb <- read.csv(here("output", "tables", "extent_grain_bootstrap.csv"))
   es <- read.csv(here("output", "tables", "extent_grain_summary.csv"))
   sp <- read.csv(here("output", "tables", "decomposition_time_scale.csv"))
-  mets <- c("surfscape_sr1", "terra_moran", "surfscape_gcon", "glcmtex_prob_correlation",
-            "surfscape_sdq", "surfscape_slac")
-  mcol <- setNames(c("#1b9e77", "#66a61e", "#d95f02", "#7570b3", "#e7298a", "#a6761d"), mets)
+  mets <- c("surfscape_sr1", "terra_moran", "surfscape_gcor", "glcmtex_prob_correlation",
+            "surfscape_gcon", "surfscape_sdq", "surfscape_slac")
+  mcol <- setNames(c("#1b9e77", "#66a61e", "#666666", "#7570b3", "#d95f02", "#e7298a", "#a6761d"),
+                   mets)
+  log_ticks <- function(yl) {
+    at <- 10^(floor(log10(yl[1])):ceiling(log10(yl[2])))
+    if (sum(at >= yl[1] & at <= yl[2]) < 3) at <- as.vector(outer(c(1, 2, 5), at))
+    sort(at[at >= yl[1] & at <= yl[2]])
+  }
   scales <- c(paste0("w", SIZES), "landscape")
   xl <- c(as.character(SIZES), "L")
   fig_open("Fig5_extent_grain.png", 5.4)
@@ -496,7 +502,7 @@ if ("fig5" %in% which_figs) {
     title(main = title, cex.main = 0.95, font.main = 1, adj = 0, line = 0.4)
     box(lwd = 0.6)
   }
-  off <- seq(-0.2, 0.2, length.out = length(mets))
+  off <- seq(-0.24, 0.24, length.out = length(mets))
   resp_panel <- function(g, tests, title, ylab) {
     x <- eb[eb$group == g & eb$test %in% tests & eb$metric %in% mets & eb$set != "glcmtex_own", ]
     x <- do.call(rbind, lapply(split(x, list(x$metric, x$scale), drop = TRUE),
@@ -504,9 +510,9 @@ if ("fig5" %in% which_figs) {
     yl <- range(c(x$lo, x$hi, x$response), na.rm = TRUE)
     yl <- c(max(yl[1], 1e-3), yl[2])
     setup(yl, ylab, "y", title)
-    at <- 10^(floor(log10(yl[1])):ceiling(log10(yl[2])))
-    axis(2, at = at, labels = format(at, scientific = FALSE, drop0trailing = TRUE), las = 1,
-         cex.axis = 0.85)
+    at <- log_ticks(yl)
+    axis(2, at = at, labels = format(at, scientific = FALSE, drop0trailing = TRUE, trim = TRUE),
+         las = 1, cex.axis = 0.85)
     for (k in seq_along(mets)) {
       y <- x[x$metric == mets[k], ]
       i <- match(y$scale, scales)
@@ -565,9 +571,9 @@ if ("fig5" %in% which_figs) {
   plot(NA, xlim = c(0.7, 6.3), ylim = yl, log = "y", axes = FALSE, xlab = "grain (m)",
        ylab = "response (SD)")
   axis(1, at = 1:6, labels = gl, cex.axis = 0.9)
-  at <- 10^(floor(log10(yl[1])):ceiling(log10(yl[2])))
-  axis(2, at = at, labels = format(at, scientific = FALSE, drop0trailing = TRUE), las = 1,
-       cex.axis = 0.85)
+  at <- log_ticks(yl)
+  axis(2, at = at, labels = format(at, scientific = FALSE, drop0trailing = TRUE, trim = TRUE),
+       las = 1, cex.axis = 0.85)
   abline(v = 3.5, col = "grey70")
   mtext(c("15 cells", "about 900 m"), side = 3, at = c(2, 5), line = -1, cex = 0.6)
   title(main = "(f) Permutation, by grain", cex.main = 0.95, font.main = 1, adj = 0, line = 0.4)
@@ -585,7 +591,7 @@ if ("fig5" %in% which_figs) {
   par(mai = c(0, 0, 0, 0))
   plot.new()
   legend("center", legend = impl_label(mets), col = mcol, lwd = 1, pch = 16, pt.cex = 0.6,
-         bty = "n", ncol = 3, cex = 0.9)
+         bty = "n", ncol = 4, cex = 0.85, text.width = 1.15 * max(strwidth(impl_label(mets), cex = 0.85)))
   invisible(dev.off())
 }
 

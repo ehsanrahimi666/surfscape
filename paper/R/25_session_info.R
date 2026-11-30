@@ -4,12 +4,7 @@
 source(here::here("R", "common.R"))
 suppressPackageStartupMessages(library(digest))
 
-pk <- c("surfscape", "terra", "geodiv", "GLCMTextures", "glcm", "rasterdiv", "gstat", "sf",
-        "Rcpp", "here")
-vers <- data.frame(software = c("R", pk),
-                   version = c(paste(R.version$major, R.version$minor, sep = "."),
-                               vapply(pk, function(p) as.character(utils::packageVersion(p)), "")))
-write.csv(vers, here("output", "tables", "software_versions.csv"), row.names = FALSE)
+write.csv(software_versions(), here("output", "tables", "software_versions.csv"), row.names = FALSE)
 writeLines(utils::capture.output(utils::sessionInfo()), here("logs", "sessionInfo.txt"))
 
 rec <- read.csv(here("data", "raw", "SHA256SUMS.csv"))

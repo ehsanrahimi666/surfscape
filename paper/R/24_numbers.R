@@ -239,6 +239,23 @@ if (file.exists(here("output", "tables", "extent_response_trends.csv"))) {
     add(sprintf("ext_not_mono_%s", g), paste(sort(setdiff(x$metric, up$metric)), collapse = ";"),
         "extent_response_trends.csv", "implementations without a steady increase")
   }
+  ## grain: response to permutation of the mixed implementations at 120 m relative to
+  ## 30 m, in 15-cell windows and in windows of about 900 m (7 cells at 120 m, 31 at 30 m)
+  ebg <- tab("extent_grain_bootstrap.csv")
+  ebg <- ebg[ebg$set != "glcmtex_own" & ebg$test == "permute", ]
+  mixed_ext <- et$metric[et$group == "ndvi"]
+  resp_at <- function(g, sc) {
+    x <- ebg[ebg$group == g & ebg$scale == sc, ]
+    x$response[match(mixed_ext, x$metric)]
+  }
+  rf <- resp_at("grain", "g120_w15") / resp_at("ndvi", "w15")
+  re <- resp_at("grain", "g120_w7") / resp_at("ndvi", "w31")
+  add("grain_fixed_ratio_med", s2(median(rf, na.rm = TRUE)), "extent_grain_bootstrap.csv")
+  add("grain_fixed_ratio_min", s2(min(rf, na.rm = TRUE)), "extent_grain_bootstrap.csv")
+  add("grain_fixed_ratio_max", s2(max(rf, na.rm = TRUE)), "extent_grain_bootstrap.csv")
+  add("grain_extent_ratio_med", s2(median(re, na.rm = TRUE)), "extent_grain_bootstrap.csv")
+  add("grain_extent_n_smaller", sum(re < 1, na.rm = TRUE), "extent_grain_bootstrap.csv")
+  add("grain_extent_n", sum(is.finite(re)), "extent_grain_bootstrap.csv")
   es2 <- tab("extent_grain_summary.csv")
   x <- et[et$group == "ndvi", ]
   up <- x$metric[x$perm_monotone & x$perm_last > x$perm_first]

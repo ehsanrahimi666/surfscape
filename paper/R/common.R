@@ -124,3 +124,13 @@ deadline_reached <- function(expected_seconds) {
   d <- suppressWarnings(as.numeric(Sys.getenv("UNIT_DEADLINE", "")))
   is.finite(d) && as.numeric(Sys.time()) + expected_seconds > d
 }
+
+## versions of R and of the packages used in the analyses, as given in their
+## DESCRIPTION files
+software_versions <- function() {
+  pk <- c("surfscape", "terra", "geodiv", "GLCMTextures", "glcm", "rasterdiv", "gstat", "sf",
+          "Rcpp", "here", "digest")
+  data.frame(software = c("R", pk),
+             version = c(paste(R.version$major, R.version$minor, sep = "."),
+                         vapply(pk, function(p) utils::packageDescription(p)$Version, "")))
+}

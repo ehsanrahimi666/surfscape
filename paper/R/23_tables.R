@@ -257,12 +257,12 @@ if (file.exists(file.path(tab_dir, "decomposition_time_scale.csv"))) {
 lg <- here("logs", "benchmark_main_external_log.csv")
 if (file.exists(lg)) {
   d2 <- read.csv(lg)
-  if (nrow(d2)) md_table(data.frame(Function = d2$metric, Type = d2$type, Message = d2$message,
-                                    Occurrences = d2$n, check.names = FALSE), "tableD2.md")
+  lab <- vapply(d2$metric, function(m) tryCatch(unname(impl_label(m)), error = function(e) m), "")
+  if (nrow(d2)) md_table(data.frame(Implementation = lab, Type = d2$type, Message = d2$message,
+                                    Occurrences = format(d2$n, big.mark = ","), check.names = FALSE),
+                         "tableD2.md")
 }
-if (file.exists(file.path(tab_dir, "software_versions.csv"))) {
-  md_table(setNames(need("software_versions.csv"), c("Software", "Version")), "tableD3.md")
-}
+md_table(setNames(software_versions(), c("Software", "Version")), "tableD3.md")
 
 ## ---- Table E1: literature survey -------------------------------------------------------------
 sc <- read.csv(here("output", "survey", "survey_coded.csv"))

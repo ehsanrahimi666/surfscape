@@ -32,7 +32,7 @@ for (i in seq_len(nrow(mine))) {
   u <- mine[i, ]
   f_out <- unit_file(u$unit)
   if (file.exists(f_out)) next
-  if (deadline_reached(if (u$type == "ndvi") 720 else 560)) break
+  if (deadline_reached(if (u$type == "ndvi") 720 else 420)) break
   if (u$type == "ndvi") {
     z <- ndvi_landscape(u$id, "2013")
     z23 <- ndvi_landscape(u$id, "2023")
