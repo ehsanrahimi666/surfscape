@@ -2,7 +2,7 @@
 #'
 #' Splits the change in a moving-window landscape metric between two dates
 #' into three additive components: a change in the landscape-wide value
-#' distribution, a redistribution of values among landscape windows, and a
+#' distribution, a redistribution of values among windows, and a
 #' rearrangement of values within windows. The three components sum to the
 #' observed change at every cell, up to floating-point rounding.
 #'
@@ -140,7 +140,7 @@ ss_decompose <- function(z1, z2, metrics = c("sq", "sr1"), w = 7,
 #' Scale profile of decomposed landscape change
 #'
 #' Runs [ss_decompose()] over a series of window sizes and summarises how the
-#' three components of change vary with the size of the landscape window.
+#' three components of change vary with the size of the window.
 #'
 #' @inheritParams ss_decompose
 #' @param w_seq Vector of odd window sizes in cells.
@@ -227,18 +227,25 @@ ss_scale_profile <- function(z1, z2, metrics = c("sq", "sr1"),
 #' Decompose change in landscape-level metrics
 #'
 #' Splits the change in metrics computed over the whole surface between two
-#' dates into a compositional component, due to the change in the value
+#' dates, or the difference between two landscapes of the same size, into a compositional component, due to the change in the value
 #' distribution, and a configurational component, due to the change in the
-#' spatial arrangement of values. At this level the landscape window is the
+#' spatial arrangement of values. At this level the window is the
 #' whole surface, so the local component of [ss_decompose()] does not arise.
 #'
-#' @param z1,z2 Single-layer `SpatRaster` objects for the two dates, with
-#'   identical geometry and no missing values.
+#' @param z1,z2 Single-layer `SpatRaster` objects without missing values: the
+#'   same landscape at two dates, with identical geometry, or two different
+#'   landscapes of the same dimensions (see `match`).
 #' @param metrics Built-in metric names, see [ss_metric_list()].
 #' @param fun Alternatively, a function that takes a `SpatRaster` and returns
 #'   a named numeric vector, for metrics implemented elsewhere.
 #' @param range,nbins,nlevels,lacbox Settings of the built-in metrics, see
-#'   [ss_metrics()]. `range` defaults to the joint range of both dates.
+#'   [ss_metrics()]. `range` defaults to the joint range of both surfaces.
+#' @param match `"geometry"` (default) requires identical extent, resolution
+#'   and coordinate reference system, as for two dates of one landscape.
+#'   `"dimensions"` requires only the same numbers of rows and columns and
+#'   gives `z2` the geometry of `z1`, so that the difference between two
+#'   different landscapes can be decomposed in the same way.
+#' @param ties Tie-breaking in the rank transfer, see [ss_rank_transfer()].
 #'
 #' @return A `data.frame` with one row per metric: the values at both dates
 #'   (`value1`, `value2`), `total` change, `composition` and `configuration`
@@ -263,7 +270,20 @@ ss_scale_profile <- function(z1, z2, metrics = c("sq", "sr1"),
 #' @export
 ss_decompose_landscape <- function(z1, z2, metrics = NULL, fun = NULL,
                                    range = NULL, nbins = 32L, nlevels = 16L,
-                                   lacbox = 3L) {
+                                   lacbox = 3L,
+                                   match = c("geometry", "dimensions"),
+                                   ties = c("first", "random")) {
+  match <- match.arg(match)
+  ties <- match.arg(ties)
+  if (match == "dimensions") {
+    z1 <- .ss_layer(z1, "z1")
+    z2 <- .ss_layer(z2, "z2")
+    if (terra::nrow(z1) != terra::nrow(z2) || terra::ncol(z1) != terra::ncol(z2)) {
+      stop("`z1` and `z2` must have the same numbers of rows and columns.",
+           call. = FALSE)
+    }
+    z2 <- terra::rast(z1, vals = terra::values(z2)[, 1])
+  }
   zz <- .ss_check_pair(z1, z2)
   z1 <- zz$z1
   z2 <- zz$z2
@@ -277,8 +297,8 @@ ss_decompose_landscape <- function(z1, z2, metrics = NULL, fun = NULL,
     stop("Supply either `metrics` or `fun`, not both.", call. = FALSE)
   }
   if (is.null(fun) && is.null(metrics)) metrics <- ss_metric_list()$metric
-  c21 <- ss_rank_transfer(z2, z1)
-  c12 <- ss_rank_transfer(z1, z2)
+  c21 <- ss_rank_transfer(z2, z1, ties = ties)
+  c12 <- ss_rank_transfer(z1, z2, ties = ties)
   if (is.null(fun)) {
     ids <- .ss_metric_id(metrics)
     if (is.null(range)) range <- range(c(v1, v2))

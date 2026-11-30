@@ -113,3 +113,31 @@ test_that("the landscape-level decomposition is additive and exact in the limiti
   expect_error(ss_decompose_landscape(z1, z2, metrics = "sq", fun = mean),
                "either")
 })
+
+test_that("two landscapes of the same size can be decomposed", {
+  a <- ss_simulate(50, 50, range = 4, seed = 21)
+  b <- ss_simulate(50, 50, range = 12, seed = 22, values = stats::rgamma(2500, 2))
+  b <- terra::shift(b, dx = 1000)
+  expect_error(ss_decompose_landscape(a, b, metrics = "sq"), "geometry")
+  d <- ss_decompose_landscape(a, b, metrics = c("sq", "sr1", "gcon"),
+                              match = "dimensions")
+  expect_equal(d$composition + d$configuration, d$total, tolerance = 1e-12)
+  expect_equal(d$configuration[d$metric == "sq"], 0, tolerance = 1e-12)
+  expect_error(ss_decompose_landscape(a, ss_simulate(40, 50, range = 4),
+                                      metrics = "sq", match = "dimensions"),
+               "rows and columns")
+})
+
+test_that("random tie-breaking is reproducible and keeps additivity", {
+  a <- ss_simulate(40, 40, range = 6, seed = 31)
+  a <- terra::round(a, 1)
+  b <- terra::round(ss_simulate(40, 40, range = 6, seed = 32), 1)
+  set.seed(1)
+  d1 <- ss_decompose_landscape(a, b, metrics = c("sr1", "gcon"), ties = "random")
+  set.seed(1)
+  d2 <- ss_decompose_landscape(a, b, metrics = c("sr1", "gcon"), ties = "random")
+  expect_identical(d1, d2)
+  expect_equal(d1$composition + d1$configuration, d1$total, tolerance = 1e-12)
+  r <- ss_rank_transfer(a, b, ties = "random")
+  expect_equal(sort(terra::values(r)[, 1]), sort(terra::values(b)[, 1]))
+})

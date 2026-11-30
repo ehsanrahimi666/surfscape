@@ -4,11 +4,15 @@
 \alias{ss_rank_transfer}
 \title{Global rank transfer}
 \usage{
-ss_rank_transfer(arrangement, values)
+ss_rank_transfer(arrangement, values, ties = c("first", "random"))
 }
 \arguments{
 \item{arrangement, values}{Single-layer `SpatRaster` objects with identical
 geometry.}
+
+\item{ties}{How cells with equal values in `arrangement` are ordered:
+`"first"` (by cell number) or `"random"` (in random order, which
+depends on the random-number state; set a seed for reproducibility).}
 }
 \value{
 A `SpatRaster`.

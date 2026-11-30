@@ -3,7 +3,7 @@
 **Composition and configuration in continuous landscape surfaces**
 
 `surfscape` tests whether a continuous landscape metric, computed in a
-landscape window on a surface such as NDVI, canopy cover or habitat
+window on a surface such as NDVI, canopy cover or habitat
 suitability, responds to the values present in the window (composition), to
 how those values are arranged in space (configuration), or to both. It applies
 a battery of controlled changes to any metric, built-in or implemented in
@@ -26,10 +26,10 @@ install.packages("remotes")
 remotes::install_github("ehsanrahimi666/surfscape")
 
 # A specific release
-remotes::install_github("ehsanrahimi666/surfscape@v0.3.0")
+remotes::install_github("ehsanrahimi666/surfscape@v0.4.0")
 
 # From a downloaded source archive
-install.packages("surfscape_0.3.0.tar.gz", repos = NULL, type = "source")
+install.packages("surfscape_0.4.0.tar.gz", repos = NULL, type = "source")
 ```
 
 Check that it works:
@@ -115,11 +115,51 @@ print(bf$summary[, c("metric", "category", "configuration_response",
 Both are invariant to the shift and the stretch but respond to a change in the
 shape of the value distribution, so they are mixed.
 
-## Example 2: all built-in metrics on real NDVI
+## Example 2: tests of graded strength
 
-The package ships 200 x 200 cell subsets of Landsat NDVI for 2013 and 2023
-(western Isfahan, Iran; 30 m). The `target` test gives the 2013 surface the
-2023 distribution of values while keeping its spatial ordering.
+A complete permutation is a large change, and a shift of 0.5 standard
+deviations a moderate one. To compare the responses to composition and to
+configuration, run the tests at several strengths: `perm_fraction` permutes
+only a fraction of the cells of each window, and `shift`, `scale`, `skew` and
+`target` set the size of the composition tests. The `magnitude` of each test,
+the root mean square change of the cell values in standard deviations of the
+landscape, puts all tests on the same scale.
+
+```r
+for (f in c(0.05, 0.2, 1)) {
+  r <- ss_benchmark(z, metrics = c("sr1", "gcon"), w = 15, nperm = 39,
+                    tests = "permute", perm_fraction = f, cells = b$cells,
+                    seed = 1)$responses
+  print(cbind(perm_fraction = f, r[, c("metric", "response", "magnitude")]),
+        digits = 3)
+}
+```
+
+```
+  perm_fraction metric response magnitude
+1          0.05    sr1    0.775     0.278
+2          0.05   gcon    1.345     0.278
+  perm_fraction metric response magnitude
+1           0.2    sr1     3.12     0.583
+2           0.2   gcon     5.42     0.583
+  perm_fraction metric response magnitude
+1             1    sr1     8.82      1.31
+2             1   gcon    15.33      1.31
+```
+
+![Responses at graded strengths](man/figures/README-strength.png)
+
+Lag-1 autocorrelation (`sr1`) is invariant to shifts and stretches at every
+strength. GLCM contrast with a fixed grey-level range responds to a stretch
+more strongly than to a permutation of the same magnitude, and to a shift
+weakly and irregularly, as values cross the fixed grey-level boundaries.
+
+## Example 3: all built-in metrics on real NDVI
+
+The package ships a 200 x 200 cell (6 x 6 km) landscape of Landsat 8 NDVI for
+2013 and 2023, west of Isfahan, Iran (surface reflectance, 30 m, WGS 84 / UTM
+zone 39N). The `target` test gives the 2013 surface the 2023 distribution of
+values while keeping its spatial ordering.
 
 ```r
 z1 <- rast(system.file("extdata", "ndvi_2013.tif", package = "surfscape"))
@@ -135,7 +175,7 @@ plot(bn)
 Metrics computed from the values alone (moments, quantiles, entropy) sit on
 the "invariant" line: no rearrangement of a window can change them.
 
-## Example 3: decompose a change between two dates
+## Example 4: decompose a change between two dates
 
 `ss_decompose()` splits the change in a moving-window metric into a global
 compositional component (the landscape-wide distribution of values changed), a
@@ -163,14 +203,38 @@ print(ss_decompose_landscape(z1, z2, metrics = c("sq", "ssk", "sent", "sr1", "gc
 
 ```
   metric value1 value2    total composition configuration share_config
-1     sq 0.0467 0.0519  0.00518     0.00518     -2.43e-17     4.69e-15
-2    ssk 2.6089 2.3738 -0.23509    -0.23509     -4.66e-15     1.98e-14
-3   sent 1.8935 2.0022  0.10866     0.10866      0.00e+00     0.00e+00
-4    sr1 0.8528 0.8489 -0.00384     0.00675     -1.06e-02     6.11e-01
-5   gcon 0.8005 0.9619  0.16140     0.11329      4.81e-02     2.98e-01
+1     sq  0.106  0.107  0.00151     0.00151      2.08e-17     1.38e-14
+2    ssk  1.550  1.754  0.20379     0.20379     -1.41e-14     6.92e-14
+3   sent  2.356  2.372  0.01622     0.01622      0.00e+00     0.00e+00
+4    sr1  0.819  0.786 -0.03316    -0.00487     -2.83e-02     8.53e-01
+5   gcon  1.612  1.916  0.30433     0.07809      2.26e-01     7.43e-01
 ```
 
-## Example 4: window size
+The same split applies to two different landscapes of the same size, for
+example the western and eastern halves of the example landscape. With
+`match = "dimensions"` the second surface is compared cell by cell with the
+first, whatever its coordinates:
+
+```r
+west <- z1[, 1:100, drop = FALSE]
+east <- z1[, 101:200, drop = FALSE]
+print(ss_decompose_landscape(west, east, metrics = c("sq", "sent", "sr1", "gcon"),
+                             match = "dimensions"), digits = 3)
+```
+
+```
+  metric value1 value2   total composition configuration share_config
+1     sq  0.114 0.0874 -0.0264     -0.0264      4.86e-17     1.84e-15
+2   sent  2.838 2.3691 -0.4685     -0.4685      0.00e+00     0.00e+00
+3    sr1  0.794 0.8209  0.0268     -0.0348      6.15e-02     6.39e-01
+4   gcon  3.852 2.0417 -1.8106     -1.0094     -8.01e-01     4.42e-01
+```
+
+Tied values are assigned to cells in cell order by default; `ties = "random"`
+breaks ties at random, which can be used to check that ties do not affect the
+result.
+
+## Example 5: window size
 
 ```r
 ss_scale_profile(z1, z2, metrics = c("sq", "sr1", "gcon", "slac"),
@@ -179,7 +243,7 @@ ss_scale_profile(z1, z2, metrics = c("sq", "sr1", "gcon", "slac"),
 
 ![Share of the change attributed to configuration across window sizes](man/figures/README-scale.png)
 
-## Example 5: decomposed change around field sites
+## Example 6: decomposed change around field sites
 
 ```r
 pts <- read.csv(system.file("extdata", "sites.csv", package = "surfscape"))
@@ -214,12 +278,12 @@ comparable between dates.
 
 | Function | Purpose |
 |---|---|
-| `ss_benchmark()` | responses of any metric to composition and configuration tests, and its classification |
+| `ss_benchmark()` | responses of any metric to composition and configuration tests of chosen strength, their magnitudes, and the classification |
 | `ss_benchmark_combine()` | pool results computed on separate windows or landscapes |
 | `ss_perturb()` | the controlled changes |
 | `ss_simulate()` | Gaussian random field landscapes with known structure |
 | `ss_decompose()` | three-way decomposition of change in moving windows |
-| `ss_decompose_landscape()` | compositional and configurational change of landscape-level metrics |
+| `ss_decompose_landscape()` | compositional and configurational parts of the difference between two dates or two landscapes |
 | `ss_scale_profile()` | the decomposition across window sizes |
 | `ss_metrics()` | moving-window metric maps |
 | `ss_rank_transfer()` | one surface's spatial ordering with another surface's values |
@@ -228,8 +292,11 @@ comparable between dates.
 
 ## Bundled data
 
-- `inst/extdata/ndvi_2013.tif`, `ndvi_2023.tif`: 200 x 200 cell subsets of
-  Landsat NDVI, 30 m, WGS 84 / UTM zone 41N.
+- `inst/extdata/ndvi_2013.tif`, `ndvi_2023.tif`: a 200 x 200 cell landscape of
+  NDVI computed from Landsat 8 OLI Collection 2 Level-2 surface reflectance
+  (scenes LC08_L2SP_164037_20130730_20200912_02_T1 and
+  LC08_L2SP_164037_20230811_20230818_02_T1), 30 m, WGS 84 / UTM zone 39N;
+  `inst/scripts/make_extdata.R` documents how they were made.
 - `inst/extdata/sites.csv`: example site coordinates on the same grid.
 
 ## Getting help
@@ -242,7 +309,7 @@ comparable between dates.
 ## Citation
 
 Rahimi, E. & Jung, C. (2026) surfscape: composition and configuration in
-continuous landscape surfaces. R package version 0.3.0.
+continuous landscape surfaces. R package version 0.4.0.
 <https://github.com/ehsanrahimi666/surfscape>
 
 The methods are described in a manuscript under review in *Landscape Ecology*.

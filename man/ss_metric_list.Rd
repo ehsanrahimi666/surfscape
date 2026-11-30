@@ -13,7 +13,7 @@ A `data.frame` with columns `metric`, `id`, `family`,
 \description{
 Lists the metrics computed by the \pkg{surfscape} window kernel with two
 properties that follow from their definitions: whether a metric depends on
-the positions of values inside the landscape window (`arrangement`), and
+the positions of values inside the window (`arrangement`), and
 whether it bins values on a value range (`binned`), which makes its
 response to changes in composition depend on how that range is set.
 }

@@ -12,6 +12,7 @@ ss_benchmark(
   w = 15,
   n = 100,
   nperm = 39,
+  perm_fraction = 1,
   tests = c("permute", "shift", "scale", "reshape"),
   shift = 0.5,
   scale = 1.5,
@@ -37,7 +38,7 @@ ss_benchmark(
 \item{metrics}{Built-in metric names, see [ss_metric_list()]. Defaults to
 all of them when `fun` is not supplied.}
 
-\item{fun}{Alternatively, a function that takes one landscape window and
+\item{fun}{Alternatively, a function that takes one window and
 returns a named numeric vector of metric values, the same length for
 every window. If `fun` has an argument called `range`, it receives the
 value range used for binning under the chosen `protocol`; if it has an
@@ -55,6 +56,14 @@ value distribution, such as equal-probability quantization.}
 
 \item{nperm}{Number of random spatial permutations per window for the
 `"permute"` test.}
+
+\item{perm_fraction}{Fraction of the cells of a window whose values are
+permuted in the `"permute"` test. With the default, 1, all values are
+permuted. With a smaller value, a random subset of
+`max(2, round(perm_fraction * k))` of the `k` cells is drawn for each
+permutation and the values of those cells are permuted among themselves,
+which gives a smaller change of arrangement. The per-window significance
+test (`signif`) refers to complete permutations only.}
 
 \item{tests}{Any of `"permute"`, `"shift"`, `"scale"`, `"reshape"`,
 `"rearrange"` and `"target"`; see Details.}
@@ -117,7 +126,10 @@ An object of class `ss_benchmark`, a list with
     `mean_change` (mean signed change), `response` (`mean_abs` divided by
     the standard deviation of the metric among windows; `NA` when the
     metric does not vary among windows or only one window is evaluated),
-    and, for
+    `magnitude` (the size of the change made to the surface: the root mean
+    square change of the cell values in the window, averaged over windows,
+    in standard deviations of `x`; for `"permute"`, its expected value
+    over random permutations), and, for
     `"permute"`, `signif` and `ses` (mean standardised effect size,
     observed minus permutation mean over permutation standard deviation).}
   \item{cells}{the window centres.}
@@ -128,9 +140,9 @@ An object of class `ss_benchmark`, a list with
 \description{
 Tests how a continuous landscape metric responds to changes in the values
 present (composition) and to changes in their spatial arrangement
-(configuration). Landscape windows are sampled from a surface, each test is
-applied, and the metric is evaluated on the same windows before and after
-the change. The same design is applied to the built-in metrics and to any
+(configuration). Windows are sampled from a surface, each test is applied,
+and the metric is evaluated on the same windows before and after the
+change. The same design is applied to the built-in metrics and to any
 metric function supplied by the user, including implementations from other
 packages, so that they can be compared on identical windows.
 }
@@ -172,10 +184,12 @@ observed value lies beyond all permuted values in one direction (Hope
 than `2 / alpha - 1` permutations cannot give a significant result, and a
 warning is issued.
 
-The tests differ in size: the permutation removes all spatial structure
-inside the window, whereas the composition tests are moderate changes.
-Responses are therefore comparable among metrics for the same test, not
-between tests; the classification uses only whether a metric is invariant.
+The tests differ in size. Their `magnitude`, the root mean square change
+of the cell values, expresses the size of every test in the same unit, so
+that responses to composition and to configuration can be compared at
+matched magnitudes by running the tests at several strengths (`shift`,
+`scale`, `skew`, `target` and `perm_fraction`). The classification uses
+only whether a metric is invariant.
 }
 \examples{
 z <- ss_simulate(80, 80, range = 10, seed = 1)

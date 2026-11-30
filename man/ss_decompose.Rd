@@ -46,7 +46,7 @@ A `SpatRaster` with one layer per metric and component, named
 \description{
 Splits the change in a moving-window landscape metric between two dates
 into three additive components: a change in the landscape-wide value
-distribution, a redistribution of values among landscape windows, and a
+distribution, a redistribution of values among windows, and a
 rearrangement of values within windows. The three components sum to the
 observed change at every cell, up to floating-point rounding.
 }

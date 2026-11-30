@@ -14,6 +14,40 @@ static SSPars make_pars(List p) {
   return s;
 }
 
+/*
+ * Random permutation of the values of a window. With frac >= 1 all values
+ * are permuted (Fisher-Yates). With frac < 1 a random subset of
+ * max(2, round(frac * k)) positions is drawn and the values at those
+ * positions are permuted among themselves; the other values stay in place.
+ */
+static void ss_shuffle(std::vector<double>& v, double frac,
+                       std::vector<R_xlen_t>& idx, std::vector<double>& sub) {
+  const R_xlen_t k = (R_xlen_t) v.size();
+  if (frac >= 1.0) {
+    for (R_xlen_t i = k - 1; i > 0; --i) {
+      const R_xlen_t j = (R_xlen_t) (unif_rand() * (i + 1));
+      std::swap(v[i], v[j]);
+    }
+    return;
+  }
+  R_xlen_t m = (R_xlen_t) std::floor(frac * (double) k + 0.5);
+  if (m < 2) m = 2;
+  if (m > k) m = k;
+  idx.resize(k);
+  for (R_xlen_t i = 0; i < k; ++i) idx[i] = i;
+  for (R_xlen_t i = 0; i < m; ++i) {
+    const R_xlen_t j = i + (R_xlen_t) (unif_rand() * (double) (k - i));
+    std::swap(idx[i], idx[j]);
+  }
+  sub.resize(m);
+  for (R_xlen_t i = 0; i < m; ++i) sub[i] = v[idx[i]];
+  for (R_xlen_t i = m - 1; i > 0; --i) {
+    const R_xlen_t j = (R_xlen_t) (unif_rand() * (i + 1));
+    std::swap(sub[i], sub[j]);
+  }
+  for (R_xlen_t i = 0; i < m; ++i) v[idx[i]] = sub[i];
+}
+
 /* gather a complete window; returns false if it touches the edge or an NA */
 static inline bool gather(const NumericVector& z, int nrow, int ncol,
                           int r, int c, int hr, int hc,
@@ -128,7 +162,8 @@ NumericMatrix ss_decompose_cpp(NumericVector z1, NumericVector z2,
 // [[Rcpp::export]]
 NumericMatrix ss_permute_cpp(NumericVector z, int nrow, int ncol,
                              int wr, int wc, IntegerVector mids,
-                             IntegerVector cells, int nperm, List pars) {
+                             IntegerVector cells, int nperm, List pars,
+                             double frac = 1.0) {
   const SSPars p = make_pars(pars);
   const std::vector<int> ids(mids.begin(), mids.end());
   const int nm = ids.size(), k = wr * wc;
@@ -137,7 +172,8 @@ NumericMatrix ss_permute_cpp(NumericVector z, int nrow, int ncol,
   NumericMatrix out((R_xlen_t) (1 + nperm) * ns, nm);
   std::fill(out.begin(), out.end(), NA_REAL);
 
-  std::vector<double> buf(k), perm(k), res(nm);
+  std::vector<double> buf(k), perm(k), res(nm), sub;
+  std::vector<R_xlen_t> pidx;
 
   for (int s = 0; s < ns; ++s) {
     Rcpp::checkUserInterrupt();
@@ -150,10 +186,7 @@ NumericMatrix ss_permute_cpp(NumericVector z, int nrow, int ncol,
 
     for (int b = 1; b <= nperm; ++b) {
       perm = buf;
-      for (int i = k - 1; i > 0; --i) {
-        const int j = (int) (unif_rand() * (i + 1));
-        std::swap(perm[i], perm[j]);
-      }
+      ss_shuffle(perm, frac, pidx, sub);
       ss_window_metrics(perm.data(), wr, wc, ids, p, res.data());
       const R_xlen_t row = (R_xlen_t) b * ns + s;
       for (int m = 0; m < nm; ++m) out(row, m) = res[m];
@@ -169,7 +202,8 @@ NumericMatrix ss_permute_cpp(NumericVector z, int nrow, int ncol,
  */
 // [[Rcpp::export]]
 NumericMatrix ss_whole_cpp(NumericVector z, int nrow, int ncol,
-                           IntegerVector mids, int nperm, List pars) {
+                           IntegerVector mids, int nperm, List pars,
+                           double frac = 1.0) {
   const SSPars p = make_pars(pars);
   const std::vector<int> ids(mids.begin(), mids.end());
   const int nm = ids.size();
@@ -183,14 +217,12 @@ NumericMatrix ss_whole_cpp(NumericVector z, int nrow, int ncol,
   ss_window_metrics(buf.data(), nrow, ncol, ids, p, res.data());
   for (int m = 0; m < nm; ++m) out(0, m) = res[m];
 
-  std::vector<double> perm(k);
+  std::vector<double> perm(k), sub;
+  std::vector<R_xlen_t> pidx;
   for (int b = 1; b <= nperm; ++b) {
     Rcpp::checkUserInterrupt();
     perm = buf;
-    for (R_xlen_t i = k - 1; i > 0; --i) {
-      const R_xlen_t j = (R_xlen_t) (unif_rand() * (i + 1));
-      std::swap(perm[i], perm[j]);
-    }
+    ss_shuffle(perm, frac, pidx, sub);
     ss_window_metrics(perm.data(), nrow, ncol, ids, p, res.data());
     for (int m = 0; m < nm; ++m) out(b, m) = res[m];
   }

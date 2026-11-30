@@ -14,16 +14,18 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", dpi = 96,
 
 # What the package does
 
-A continuous landscape metric computed in a landscape window can respond to the
+A continuous landscape metric computed in a window can respond to the
 values present in the window (composition), to how those values are arranged
 (configuration), or to both. `surfscape` provides
 
-* `ss_benchmark()`: a battery of controlled tests that classifies any metric,
-  built-in or from another package, as compositional, configurational or mixed;
+* `ss_benchmark()`: a battery of controlled tests of chosen strength that
+  classifies any metric, built-in or from another package, as compositional,
+  configurational or mixed, and measures the size of its responses;
 * `ss_perturb()` and `ss_simulate()`: the controlled changes and simulated
   landscapes with known spatial structure used by the tests;
-* `ss_decompose()` and `ss_decompose_landscape()`: an exact split of the change
-  in a metric between two dates into compositional and configurational parts.
+* `ss_decompose()` and `ss_decompose_landscape()`: an exact split of the
+  difference in a metric between two dates, or two landscapes, into
+  compositional and configurational parts.
 
 ```{r load}
 library(terra)
@@ -111,6 +113,25 @@ ss_benchmark(z10, fun = moran, fun_input = "raster", w = 9, nperm = 39,
              cells = b$cells[1:20], seed = 1)$summary
 ```
 
+## Tests of graded strength
+
+The tests differ in size: a complete permutation removes all spatial structure,
+whereas a shift of 0.5 standard deviations is a moderate change. The
+`magnitude` of a test, the root mean square change of the cell values in
+standard deviations of the landscape, expresses every test in the same unit,
+and `perm_fraction`, `shift`, `scale`, `skew` and `target` set the strength of
+each test, so that responses to composition and to configuration can be
+compared at matched magnitudes:
+
+```{r strength}
+g <- do.call(rbind, lapply(c(0.05, 0.2, 1), function(f)
+  cbind(perm_fraction = f,
+        ss_benchmark(z10, metrics = c("sr1", "gcon"), w = 9, nperm = 39,
+                     tests = "permute", perm_fraction = f, cells = b$cells,
+                     seed = 1)$responses[, c("metric", "response", "magnitude")])))
+g
+```
+
 ## Binning protocols
 
 Metrics that bin values (entropy, Rao's Q, lacunarity, grey-level
@@ -176,6 +197,14 @@ At the landscape level the window is the whole surface:
 
 ```{r landscape}
 ss_decompose_landscape(z1, z2, metrics = c("sq", "ssk", "sent", "sr1", "gcon"))
+```
+
+The same construction compares two different landscapes of the same size; with
+`match = "dimensions"` their cells are matched by position:
+
+```{r landscapes}
+ss_decompose_landscape(z1[, 1:100, drop = FALSE], z1[, 101:200, drop = FALSE],
+                       metrics = c("sq", "sr1", "gcon"), match = "dimensions")
 ```
 
 and `ss_scale_profile()` repeats the decomposition over window sizes:

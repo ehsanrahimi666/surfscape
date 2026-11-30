@@ -66,6 +66,57 @@ for (m in names(cols)) {
 legend("topright", legend = names(cols), col = cols, pch = 19, lty = 1, bty = "n")
 dev.off()
 
+## 5. responses at graded strengths: partial permutations and shifts
+zs <- ss_simulate(120, 120, range = 10, seed = 1)
+cells <- ss_benchmark(zs, metrics = "sq", w = 15, n = 100, nperm = 39, tests = "permute",
+                      seed = 1)$cells
+grad <- rbind(
+  do.call(rbind, lapply(c(0.05, 0.1, 0.2, 0.5, 1), function(f) {
+    r <- ss_benchmark(zs, metrics = c("sr1", "gcon"), w = 15, nperm = 39, tests = "permute",
+                      perm_fraction = f, cells = cells, seed = 1)$responses
+    cbind(test = "permute", strength = f, r[, c("metric", "invariant", "response", "magnitude")])
+  })),
+  do.call(rbind, lapply(c(0.1, 0.25, 0.5, 1), function(s) {
+    r <- ss_benchmark(zs, metrics = c("sr1", "gcon"), w = 15, nperm = 39, tests = "shift",
+                      shift = s, cells = cells, seed = 1)$responses
+    r <- r[r$test == "shift", ]
+    cbind(test = "shift", strength = s, r[, c("metric", "invariant", "response", "magnitude")])
+  })),
+  do.call(rbind, lapply(c(1.1, 1.25, 1.5, 2), function(s) {
+    r <- ss_benchmark(zs, metrics = c("sr1", "gcon"), w = 15, nperm = 39, tests = "scale",
+                      scale = s, cells = cells, seed = 1)$responses
+    r <- r[r$test == "scale", ]
+    cbind(test = "scale", strength = s, r[, c("metric", "invariant", "response", "magnitude")])
+  })))
+png(file.path(out, "README-strength.png"), width = 1600, height = 700, res = 170)
+par(mfrow = c(1, 2), mar = c(4.5, 4.5, 2, 1))
+tc <- c(permute = "black", shift = "#e7298a", scale = "#1b9e77")
+ok <- !grad$invariant & grad$response > 0
+for (m in c("sr1", "gcon")) {
+  g <- grad[grad$metric == m & ok, ]
+  plot(NA, xlim = range(grad$magnitude), ylim = range(grad$response[ok]),
+       log = "xy", xlab = "Magnitude of the test (SD of the landscape)",
+       ylab = "Response (SD among windows)",
+       main = if (m == "sr1") "sr1 (invariant to shift and stretch)" else m)
+  for (tt in names(tc)) {
+    x <- g[g$test == tt, ]
+    if (nrow(x)) lines(x$magnitude, x$response, type = "b", pch = 19, col = tc[[tt]])
+  }
+  legend("bottomright", legend = c("permutation", "shift", "stretch"), col = tc, pch = 19,
+         lty = 1, bty = "n")
+}
+dev.off()
+
+## 6. difference between two landscapes of the same size: the two halves of the
+## 2013 example
+west <- z1[, 1:100, drop = FALSE]
+east <- z1[, 101:200, drop = FALSE]
+dl <- ss_decompose_landscape(west, east, metrics = c("sq", "sent", "sr1", "gcon"),
+                             match = "dimensions")
+
 print(b$summary[, c("metric", "category", "configuration_response",
                     "composition_response", "signif")])
 print(sp[, c("w", "metric", "share_config")])
+print(grad[grad$metric == "sr1", ], digits = 3)
+print(dl, digits = 3)
+print(ss_decompose_landscape(z1, z2, metrics = c("sq", "ssk", "sent", "sr1", "gcon")), digits = 3)

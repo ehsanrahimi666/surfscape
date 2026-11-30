@@ -12,12 +12,15 @@ ss_decompose_landscape(
   range = NULL,
   nbins = 32L,
   nlevels = 16L,
-  lacbox = 3L
+  lacbox = 3L,
+  match = c("geometry", "dimensions"),
+  ties = c("first", "random")
 )
 }
 \arguments{
-\item{z1, z2}{Single-layer `SpatRaster` objects for the two dates, with
-identical geometry and no missing values.}
+\item{z1, z2}{Single-layer `SpatRaster` objects without missing values: the
+same landscape at two dates, with identical geometry, or two different
+landscapes of the same dimensions (see `match`).}
 
 \item{metrics}{Built-in metric names, see [ss_metric_list()].}
 
@@ -25,7 +28,15 @@ identical geometry and no missing values.}
 a named numeric vector, for metrics implemented elsewhere.}
 
 \item{range, nbins, nlevels, lacbox}{Settings of the built-in metrics, see
-[ss_metrics()]. `range` defaults to the joint range of both dates.}
+[ss_metrics()]. `range` defaults to the joint range of both surfaces.}
+
+\item{match}{`"geometry"` (default) requires identical extent, resolution
+and coordinate reference system, as for two dates of one landscape.
+`"dimensions"` requires only the same numbers of rows and columns and
+gives `z2` the geometry of `z1`, so that the difference between two
+different landscapes can be decomposed in the same way.}
+
+\item{ties}{Tie-breaking in the rank transfer, see [ss_rank_transfer()].}
 }
 \value{
 A `data.frame` with one row per metric: the values at both dates
@@ -36,9 +47,9 @@ A `data.frame` with one row per metric: the values at both dates
 }
 \description{
 Splits the change in metrics computed over the whole surface between two
-dates into a compositional component, due to the change in the value
+dates, or the difference between two landscapes of the same size, into a compositional component, due to the change in the value
 distribution, and a configurational component, due to the change in the
-spatial arrangement of values. At this level the landscape window is the
+spatial arrangement of values. At this level the window is the
 whole surface, so the local component of [ss_decompose()] does not arise.
 }
 \details{

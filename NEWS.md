@@ -1,3 +1,25 @@
+# surfscape 0.4.0
+
+* `ss_benchmark()`: new argument `perm_fraction` for partial permutations, in
+  which only a random subset of the cells of a window is permuted, so that
+  changes of arrangement of graded strength can be tested. The results of
+  complete permutations are unchanged.
+* `ss_benchmark()`: the `responses` table gains `magnitude`, the root mean
+  square change of the cell values made by each test, in standard deviations
+  of the surface (for permutations, its expected value). It expresses tests
+  of composition and of configuration in the same unit.
+* `ss_decompose_landscape()`: new argument `match = "dimensions"` to
+  decompose the difference between two different landscapes of the same size,
+  and `ties` to choose how tied values are ordered in the rank transfer.
+* `ss_rank_transfer()`: new argument `ties` (`"first"` or `"random"`).
+* Example data replaced by NDVI computed from Landsat 8 Collection 2 Level-2
+  surface reflectance in the native UTM zone 39N grid of the scenes (a
+  6 x 6 km landscape of the study area of the accompanying article).
+* Documentation: "window" replaces "landscape window" for the square block of
+  cells over which a metric is computed.
+* `paper/`: scripts updated for the revised analyses of the accompanying
+  article.
+
 # surfscape 0.3.0
 
 * `ss_benchmark()`: tests any continuous landscape metric, built-in or from

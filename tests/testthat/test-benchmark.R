@@ -133,3 +133,51 @@ test_that("rounding in a near-zero landscape mean is not taken as a response", {
   expect_equal(s$signif, c(0, 0))
   expect_true(is.na(s$composition_response[s$metric == "smean"]))
 })
+
+test_that("partial permutations give graded changes of arrangement", {
+  cells <- ss_benchmark(z, metrics = "sq", w = 9, n = 30, nperm = 39,
+                        tests = "permute", seed = 10)$cells
+  full <- ss_benchmark(z, metrics = c("sq", "sr1", "gcon"), w = 9, nperm = 39,
+                       cells = cells, seed = 11)
+  one <- ss_benchmark(z, metrics = c("sq", "sr1", "gcon"), w = 9, nperm = 39,
+                      perm_fraction = 1, cells = cells, seed = 11)
+  expect_identical(full$responses, one$responses)
+  part <- ss_benchmark(z, metrics = c("sq", "sr1", "gcon"), w = 9, nperm = 19,
+                       perm_fraction = 0.2, cells = full$cells, seed = 11,
+                       tests = "permute")
+  rf <- full$responses[full$responses$test == "permute", ]
+  rp <- part$responses[part$responses$test == "permute", ]
+  expect_true(rp$invariant[rp$metric == "sq"])
+  expect_true(all(rp$response[-1] < rf$response[-1]))
+  expect_true(all(rp$magnitude < rf$magnitude))
+  f <- function(m) c(sd = stats::sd(as.vector(m)),
+                     lag1 = mean((m[, -ncol(m)] - m[, -1])^2))
+  pf <- ss_benchmark(z, fun = f, w = 9, nperm = 19, perm_fraction = 0.2,
+                     cells = full$cells, seed = 11, tests = "permute")
+  expect_true(pf$summary$permute_invariant[1])
+  expect_false(pf$summary$permute_invariant[2])
+  expect_error(ss_benchmark(z, metrics = "sq", w = 9, perm_fraction = 0),
+               "perm_fraction")
+})
+
+test_that("the magnitude of a test is the root mean square change of the cells", {
+  b <- ss_benchmark(z, metrics = c("sq", "sr1"), w = 9, n = 25, nperm = 39,
+                    tests = c("permute", "shift", "scale"), shift = 0.3,
+                    scale = 1.2, seed = 12, details = TRUE)
+  r <- b$responses
+  expect_equal(unique(r$magnitude[r$test == "shift"]), 0.3, tolerance = 1e-12)
+  v <- terra::values(z)[, 1]
+  sdx <- sqrt(mean((v - mean(v))^2))
+  h <- 4L
+  idx <- lapply(b$cells, surfscape:::.ss_window_index, nc = terra::ncol(z),
+                h = c(h, h))
+  sc <- mean(vapply(idx, function(i) sqrt(mean((0.2 * (v[i] - mean(v)))^2)),
+                    numeric(1))) / sdx
+  expect_equal(unique(r$magnitude[r$test == "scale"]), sc, tolerance = 1e-12)
+  set.seed(1)
+  emp <- mean(vapply(idx, function(i) {
+    x <- v[i]
+    sqrt(mean(replicate(2000, mean((x[sample.int(length(x))] - x)^2))))
+  }, numeric(1))) / sdx
+  expect_equal(unique(r$magnitude[r$test == "permute"]), emp, tolerance = 0.02)
+})

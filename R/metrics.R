@@ -2,7 +2,7 @@
 #'
 #' Lists the metrics computed by the \pkg{surfscape} window kernel with two
 #' properties that follow from their definitions: whether a metric depends on
-#' the positions of values inside the landscape window (`arrangement`), and
+#' the positions of values inside the window (`arrangement`), and
 #' whether it bins values on a value range (`binned`), which makes its
 #' response to changes in composition depend on how that range is set.
 #'
@@ -100,7 +100,7 @@ ss_metric_list <- function() {
 #' Moving-window metrics for continuous landscape surfaces
 #'
 #' Computes continuous landscape metrics in a moving window. All metrics are
-#' computed from the same square landscape window around each cell, so that
+#' computed from the same square window around each cell, so that
 #' metrics that depend on the arrangement of values (lag-1 autocorrelation,
 #' slope, lacunarity, grey-level co-occurrence textures) and metrics that
 #' depend only on the values present (amplitude and information-theoretic

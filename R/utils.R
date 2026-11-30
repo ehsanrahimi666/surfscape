@@ -61,6 +61,9 @@
 #'
 #' @param arrangement,values Single-layer `SpatRaster` objects with identical
 #'   geometry.
+#' @param ties How cells with equal values in `arrangement` are ordered:
+#'   `"first"` (by cell number) or `"random"` (in random order, which
+#'   depends on the random-number state; set a seed for reproducibility).
 #' @return A `SpatRaster`.
 #' @examples
 #' r1 <- terra::rast(nrows = 20, ncols = 20)
@@ -70,7 +73,8 @@
 #' terra::values(r2) <- stats::rnorm(400, 2)
 #' ss_rank_transfer(r2, r1)
 #' @export
-ss_rank_transfer <- function(arrangement, values) {
+ss_rank_transfer <- function(arrangement, values, ties = c("first", "random")) {
+  ties <- match.arg(ties)
   arrangement <- .ss_layer(arrangement, "arrangement")
   values <- .ss_layer(values, "values")
   a <- terra::values(arrangement)[, 1]
@@ -79,7 +83,7 @@ ss_rank_transfer <- function(arrangement, values) {
   if (!any(ok)) stop("No cells are valid in both layers.", call. = FALSE)
   s <- sort(v[ok])
   out <- rep(NA_real_, length(a))
-  out[ok] <- s[rank(a[ok], ties.method = "first")]
+  out[ok] <- s[rank(a[ok], ties.method = ties)]
   r <- terra::rast(arrangement)
   terra::values(r) <- out
   names(r) <- "rank_transfer"

@@ -1,7 +1,7 @@
 #' surfscape: composition and configuration in continuous landscapes
 #'
 #' Tools to test whether a continuous landscape metric responds to the values
-#' present in a landscape window (composition), to their spatial arrangement
+#' present in a window (composition), to their spatial arrangement
 #' (configuration), or to both, and to separate the compositional and
 #' configurational parts of an observed change between two dates.
 #'

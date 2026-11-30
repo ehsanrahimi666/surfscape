@@ -45,7 +45,7 @@ A `SpatRaster` with one layer per requested metric, in the order
 }
 \description{
 Computes continuous landscape metrics in a moving window. All metrics are
-computed from the same square landscape window around each cell, so that
+computed from the same square window around each cell, so that
 metrics that depend on the arrangement of values (lag-1 autocorrelation,
 slope, lacunarity, grey-level co-occurrence textures) and metrics that
 depend only on the values present (amplitude and information-theoretic

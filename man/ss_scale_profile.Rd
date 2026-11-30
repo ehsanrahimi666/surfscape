@@ -53,7 +53,7 @@ A `data.frame` with one row per window size and metric: `n`
 }
 \description{
 Runs [ss_decompose()] over a series of window sizes and summarises how the
-three components of change vary with the size of the landscape window.
+three components of change vary with the size of the window.
 }
 \examples{
 set.seed(1)

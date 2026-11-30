@@ -7,12 +7,12 @@ authors:
     given-names: Ehsan
   - family-names: Jung
     given-names: Chuleui
-version: 0.3.0
+version: 0.4.0
 license: GPL-3.0
 repository-code: "https://github.com/ehsanrahimi666/surfscape"
 abstract: >-
   An R package to test whether continuous landscape metrics respond to the
-  values present in a landscape window (composition), to their spatial
+  values present in a window (composition), to their spatial
   arrangement (configuration), or to both, using controlled changes and
   simulated landscapes, and to decompose the change in a metric between two
   dates into compositional and configurational components.

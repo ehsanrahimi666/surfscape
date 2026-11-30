@@ -3,16 +3,16 @@
 #'
 #' Tests how a continuous landscape metric responds to changes in the values
 #' present (composition) and to changes in their spatial arrangement
-#' (configuration). Landscape windows are sampled from a surface, each test is
-#' applied, and the metric is evaluated on the same windows before and after
-#' the change. The same design is applied to the built-in metrics and to any
+#' (configuration). Windows are sampled from a surface, each test is applied,
+#' and the metric is evaluated on the same windows before and after the
+#' change. The same design is applied to the built-in metrics and to any
 #' metric function supplied by the user, including implementations from other
 #' packages, so that they can be compared on identical windows.
 #'
 #' @param x A single-layer `SpatRaster`.
 #' @param metrics Built-in metric names, see [ss_metric_list()]. Defaults to
 #'   all of them when `fun` is not supplied.
-#' @param fun Alternatively, a function that takes one landscape window and
+#' @param fun Alternatively, a function that takes one window and
 #'   returns a named numeric vector of metric values, the same length for
 #'   every window. If `fun` has an argument called `range`, it receives the
 #'   value range used for binning under the chosen `protocol`; if it has an
@@ -27,6 +27,13 @@
 #'   `w = "landscape"`.
 #' @param nperm Number of random spatial permutations per window for the
 #'   `"permute"` test.
+#' @param perm_fraction Fraction of the cells of a window whose values are
+#'   permuted in the `"permute"` test. With the default, 1, all values are
+#'   permuted. With a smaller value, a random subset of
+#'   `max(2, round(perm_fraction * k))` of the `k` cells is drawn for each
+#'   permutation and the values of those cells are permuted among themselves,
+#'   which gives a smaller change of arrangement. The per-window significance
+#'   test (`signif`) refers to complete permutations only.
 #' @param tests Any of `"permute"`, `"shift"`, `"scale"`, `"reshape"`,
 #'   `"rearrange"` and `"target"`; see Details.
 #' @param shift,scale,skew Sizes of the `"shift"` (in standard deviations of
@@ -75,7 +82,10 @@
 #'     `mean_change` (mean signed change), `response` (`mean_abs` divided by
 #'     the standard deviation of the metric among windows; `NA` when the
 #'     metric does not vary among windows or only one window is evaluated),
-#'     and, for
+#'     `magnitude` (the size of the change made to the surface: the root mean
+#'     square change of the cell values in the window, averaged over windows,
+#'     in standard deviations of `x`; for `"permute"`, its expected value
+#'     over random permutations), and, for
 #'     `"permute"`, `signif` and `ses` (mean standardised effect size,
 #'     observed minus permutation mean over permutation standard deviation).}
 #'   \item{cells}{the window centres.}
@@ -121,10 +131,12 @@
 #' than `2 / alpha - 1` permutations cannot give a significant result, and a
 #' warning is issued.
 #'
-#' The tests differ in size: the permutation removes all spatial structure
-#' inside the window, whereas the composition tests are moderate changes.
-#' Responses are therefore comparable among metrics for the same test, not
-#' between tests; the classification uses only whether a metric is invariant.
+#' The tests differ in size. Their `magnitude`, the root mean square change
+#' of the cell values, expresses the size of every test in the same unit, so
+#' that responses to composition and to configuration can be compared at
+#' matched magnitudes by running the tests at several strengths (`shift`,
+#' `scale`, `skew`, `target` and `perm_fraction`). The classification uses
+#' only whether a metric is invariant.
 #'
 #' @references
 #' Hope ACA (1968) A simplified Monte Carlo significance test procedure.
@@ -145,7 +157,7 @@
 #' ss_benchmark(z, fun = f, w = 9, nperm = 39, cells = b$cells, seed = 1)
 #' @export
 ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
-                         nperm = 39,
+                         nperm = 39, perm_fraction = 1,
                          tests = c("permute", "shift", "scale", "reshape"),
                          shift = 0.5, scale = 1.5, skew = 2,
                          target = NULL, arrangement = NULL, sim_range = NULL,
@@ -179,7 +191,11 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
          call. = FALSE)
   }
   if (!"permute" %in% tests) nperm <- 0L
-  if (nperm > 0L && 2 / (nperm + 1) > alpha) {
+  if (length(perm_fraction) != 1L || !is.finite(perm_fraction) ||
+      perm_fraction <= 0 || perm_fraction > 1) {
+    stop("`perm_fraction` must be a single number in (0, 1].", call. = FALSE)
+  }
+  if (nperm > 0L && perm_fraction == 1 && 2 / (nperm + 1) > alpha) {
     warning("With nperm = ", nperm, " the smallest attainable two-sided ",
             "p-value is ", signif(2 / (nperm + 1), 3), ", larger than alpha; ",
             "no window can be significant. Use nperm >= ",
@@ -220,11 +236,13 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
 
     ev <- if (is.null(fun)) {
       .ss_bench_builtin(x, v, pert, metrics, w, cells, nperm, protocol,
-                        landscape, nbins, nlevels, lacbox)
+                        landscape, nbins, nlevels, lacbox, perm_fraction)
     } else {
       .ss_bench_fun(x, v, pert, fun, w, cells, nperm, protocol, landscape,
-                    fun_input)
+                    fun_input, perm_fraction)
     }
+    ev$magnitude <- .ss_bench_magnitude(v, pert, tests, w, cells, nc,
+                                        landscape, perm_fraction)
 
     resp <- .ss_bench_stats(ev, tests, tol, alpha)
     out <- list(summary = .ss_bench_summary(resp, tests),
@@ -232,7 +250,8 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
                 cells = cells,
                 settings = list(w = if (landscape) "landscape" else w,
                                 n = if (landscape) 1L else length(cells),
-                                nperm = nperm, tests = tests,
+                                nperm = nperm, perm_fraction = perm_fraction,
+                                tests = tests,
                                 shift = shift, scale = scale, skew = skew,
                                 protocol = protocol, tol = tol, alpha = alpha,
                                 nbins = nbins, nlevels = nlevels,
@@ -294,11 +313,40 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
 #' @noRd
 .ss_vrange <- function(v) range(v, na.rm = TRUE)
 
+#' Size of each test: root mean square change of the cell values of each
+#' window, in standard deviations of the surface. For the permutation of m of
+#' the k values of a window, the expected mean square change is
+#' 2 (m - 1) / (k - 1) times the (population) variance of the window values.
+#' @keywords internal
+#' @noRd
+.ss_bench_magnitude <- function(v, pert, tests, w, cells, nc, landscape,
+                                perm_fraction) {
+  sdx <- .ss_sd(v[!is.na(v)])
+  if (!is.finite(sdx) || sdx == 0) sdx <- NA_real_
+  idx <- if (landscape) list(seq_along(v)) else
+    lapply(cells, .ss_window_index, nc = nc, h = (w - 1L) %/% 2L)
+  out <- list()
+  if ("permute" %in% tests) {
+    out$permute <- vapply(idx, function(i) {
+      k <- length(i)
+      m <- if (perm_fraction >= 1) k else
+        min(k, max(2L, as.integer(floor(perm_fraction * k + 0.5))))
+      sqrt(2 * .ss_sd(v[i])^2 * (m - 1) / (k - 1)) / sdx
+    }, numeric(1))
+  }
+  for (tt in names(pert)) {
+    out[[tt]] <- vapply(idx, function(i)
+      sqrt(mean((pert[[tt]][i] - v[i])^2)) / sdx, numeric(1))
+  }
+  out
+}
+
 #' Evaluate the built-in metrics for every test
 #' @keywords internal
 #' @noRd
 .ss_bench_builtin <- function(x, v, pert, metrics, w, cells, nperm, protocol,
-                              landscape, nbins, nlevels, lacbox) {
+                              landscape, nbins, nlevels, lacbox,
+                              perm_fraction = 1) {
   ids <- .ss_metric_id(metrics)
   nr <- terra::nrow(x)
   nc <- terra::ncol(x)
@@ -306,8 +354,8 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
   ns <- if (landscape) 1L else length(cells)
   run <- function(vals, rng, np) {
     p <- .ss_pars(x, nbins, rng, nlevels, lacbox)
-    M <- if (landscape) ss_whole_cpp(vals, nr, nc, ids, np, p) else
-      ss_permute_cpp(vals, nr, nc, w[1], w[2], ids, c0, np, p)
+    M <- if (landscape) ss_whole_cpp(vals, nr, nc, ids, np, p, perm_fraction) else
+      ss_permute_cpp(vals, nr, nc, w[1], w[2], ids, c0, np, p, perm_fraction)
     colnames(M) <- metrics
     M
   }
@@ -337,7 +385,15 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
 #' @keywords internal
 #' @noRd
 .ss_bench_fun <- function(x, v, pert, fun, w, cells, nperm, protocol,
-                          landscape, fun_input) {
+                          landscape, fun_input, perm_fraction = 1) {
+  shuffle <- function(vw) {
+    k <- length(vw)
+    if (perm_fraction >= 1) return(vw[sample.int(k)])
+    m <- min(k, max(2L, as.integer(floor(perm_fraction * k + 0.5))))
+    s <- sample.int(k, m)
+    vw[s] <- vw[s][sample.int(m)]
+    vw
+  }
   fmls <- names(formals(fun))
   has_range <- "range" %in% fmls
   has_surface <- "surface" %in% fmls
@@ -404,8 +460,7 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
                                 "one window and ", nm, " for another.",
                                 call. = FALSE)
       obs[s, ] <- o
-      for (b in seq_len(np)) perm[s, b, ] <- call1(vw[sample.int(length(vw))],
-                                                   s, ri)
+      for (b in seq_len(np)) perm[s, b, ] <- call1(shuffle(vw), s, ri)
     }
     list(obs = obs, perm = perm)
   }
@@ -443,6 +498,10 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
     m <- if (length(o)) max(abs(o)) else 0
     if (m == 0) tol else tol * m
   }
+  mag <- function(tt) {
+    g <- ev$magnitude[[tt]]
+    if (is.null(g) || !any(is.finite(g))) NA_real_ else mean(g, na.rm = TRUE)
+  }
   for (m in ev$metrics) {
     o <- ev$obs[, m]
     P <- if ("permute" %in% tests) {
@@ -471,6 +530,7 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
         mean_abs = if (any(fin)) mean(abs(D[fin])) else NA_real_,
         mean_change = if (any(fin)) mean(D[fin]) else NA_real_,
         response = if (any(fin)) mean(abs(D[fin])) / sdw(o) else NA_real_,
+        magnitude = mag("permute"),
         signif = mean(pv[ok & np > 0L] <= alpha * (1 + 1e-9)),
         ses = if (any(is.finite(ses))) mean(ses, na.rm = TRUE) else NA_real_,
         stringsAsFactors = FALSE)
@@ -489,6 +549,7 @@ ss_benchmark <- function(x, metrics = NULL, fun = NULL, w = 15, n = 100,
         mean_abs = if (any(fin)) mean(abs(D[fin])) else NA_real_,
         mean_change = if (any(fin)) mean(D[fin]) else NA_real_,
         response = if (any(fin)) mean(abs(D[fin])) / sdw(ot) else NA_real_,
+        magnitude = mag(tt),
         signif = NA_real_, ses = NA_real_,
         stringsAsFactors = FALSE)
     }
@@ -569,8 +630,8 @@ ss_benchmark_combine <- function(...) {
   if (!all(vapply(bl, function(b) !is.null(b$values), logical(1)))) {
     stop("All inputs must be computed with `details = TRUE`.", call. = FALSE)
   }
-  keys <- c("w", "nperm", "tests", "shift", "scale", "skew", "protocol",
-            "tol", "alpha", "nbins", "nlevels", "lacbox")
+  keys <- c("w", "nperm", "perm_fraction", "tests", "shift", "scale", "skew",
+            "protocol", "tol", "alpha", "nbins", "nlevels", "lacbox")
   s1 <- bl[[1]]$settings
   for (b in bl[-1]) {
     if (!identical(b$settings[keys], s1[keys]) ||
@@ -595,6 +656,10 @@ ss_benchmark_combine <- function(...) {
     ev$tests[[tt]] <- list(
       obs = do.call(rbind, lapply(vals, function(v) v$tests[[tt]]$obs)),
       pert = do.call(rbind, lapply(vals, function(v) v$tests[[tt]]$pert)))
+  }
+  ev$magnitude <- list()
+  for (tt in names(vals[[1]]$magnitude)) {
+    ev$magnitude[[tt]] <- unlist(lapply(vals, function(v) v$magnitude[[tt]]))
   }
   resp <- .ss_bench_stats(ev, s1$tests, s1$tol, s1$alpha)
   settings <- s1
