@@ -25,8 +25,9 @@ line tools on macOS.
 install.packages("remotes")
 remotes::install_github("ehsanrahimi666/surfscape")
 
-# A specific release
-remotes::install_github("ehsanrahimi666/surfscape@v0.4.0")
+# A specific version, by commit (version 0.4.0) or release tag
+remotes::install_github("ehsanrahimi666/surfscape@36c9b56")
+remotes::install_github("ehsanrahimi666/surfscape@v0.3.0")
 
 # From a downloaded source archive
 install.packages("surfscape_0.4.0.tar.gz", repos = NULL, type = "source")
