@@ -16,6 +16,7 @@ s2 <- function(x, d = 2) {
   gsub("-", "−", out, fixed = TRUE)
 }
 pct <- function(x, d = 1) formatC(100 * x, format = "f", digits = d)
+zap2 <- function(x) ifelse(abs(x) < 0.005, 0, x)
 
 ## ---- data ----------------------------------------------------------------------
 mk <- tab("ndvi_masking.csv")
@@ -306,9 +307,9 @@ if (file.exists(here("output", "tables", "subset_selected.csv"))) {
                 sr1_moran = c("surfscape_sr1", "terra_moran"))
   for (k in names(pairs)) {
     pr <- pairs[[k]]
-    if (all(pr %in% rownames(cn))) add(paste0("rho_", k, "_ndvi"), f1(cn[pr[1], pr[2]], 2),
+    if (all(pr %in% rownames(cn))) add(paste0("rho_", k, "_ndvi"), f1(zap2(cn[pr[1], pr[2]]), 2),
                                          "redundancy_spearman_ndvi.csv")
-    if (all(pr %in% rownames(cs))) add(paste0("rho_", k, "_sim"), f1(cs[pr[1], pr[2]], 2),
+    if (all(pr %in% rownames(cs))) add(paste0("rho_", k, "_sim"), f1(zap2(cs[pr[1], pr[2]]), 2),
                                          "redundancy_spearman_sim.csv")
   }
 }

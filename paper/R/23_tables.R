@@ -19,12 +19,26 @@ fmt_f <- function(x, d = 2) {
 }
 fmt_pct <- function(x, d = 0) ifelse(is.na(x), "", formatC(100 * x, format = "f", digits = d))
 md_table <- function(df, file) {
-  df[] <- lapply(df, function(v) gsub("|", "/", trimws(as.character(v)), fixed = TRUE))
-  hdr <- paste0("| ", paste(names(df), collapse = " | "), " |")
-  sep <- paste0("|", paste(rep("---", ncol(df)), collapse = "|"), "|")
-  body <- apply(df, 1, function(r) paste0("| ", paste(r, collapse = " | "), " |"))
-  writeLines(c(hdr, sep, body), file.path(md_dir, file), useBytes = TRUE)
+  writeLines(md_lines(df), file.path(md_dir, file), useBytes = TRUE)
   write.csv(df, file.path(tab_dir, sub("\\.md$", ".csv", paste0("ms_", file))), row.names = FALSE)
+}
+md_lines <- function(df) {
+  df[] <- lapply(df, function(v) gsub("|", "/", trimws(as.character(v)), fixed = TRUE))
+  stopifnot(!any(grepl("|", names(df), fixed = TRUE)))
+  hdr <- paste0("| ", paste(names(df), collapse = " | "), " |")
+  ## relative column widths in the Word file follow the number of dashes: the
+  ## approximate width in points of the longest header word, or of the longest
+  ## cell up to 80 points, plus the cell margins
+  pt <- function(x) vapply(strsplit(x, ""), function(ch)
+    sum(ifelse(grepl("[A-Z0-9]", ch), 6.5, ifelse(grepl("[a-z]", ch), 4.8, 3))), 0)
+  widths <- vapply(seq_along(df), function(j) {
+    hw <- max(pt(strsplit(names(df)[j], " ", fixed = TRUE)[[1]]))
+    cw <- min(80, max(pt(df[[j]]), 0))
+    as.integer(ceiling(max(hw + 20, cw + 12) / 4))
+  }, 1L)
+  sep <- paste0("|", paste(strrep("-", widths), collapse = "|"), "|")
+  body <- apply(df, 1, function(r) paste0("| ", paste(r, collapse = " | "), " |"))
+  c(hdr, sep, body)
 }
 need <- function(f) {
   p <- file.path(tab_dir, f)
@@ -164,11 +178,11 @@ if (file.exists(file.path(tab_dir, "subset_selected.csv"))) {
     "Class, fixed range (NDVI / simulated)" = paste(cls[ks$category_ndvi], cls[ks$category_r10], sep = " / "),
     "Class, own range (NDVI / simulated)" = ifelse(is.na(ks$category_ndvi_own), "–",
       paste(cls[ks$category_ndvi_own], cls[ks$category_r10_own], sep = " / ")),
-    "Largest |ρ|, NDVI" = sprintf("%.2f", ks$max_abs_rho_ndvi),
-    "Largest |ρ|, simulated" = sprintf("%.2f", ks$max_abs_rho_sim),
-    "Redundant (|ρ| ≥ 0.7) with, NDVI" = vapply(ks$redundant_with_ndvi, function(x)
+    "Largest absolute ρ, NDVI" = sprintf("%.2f", ks$max_abs_rho_ndvi),
+    "Largest absolute ρ, simulated" = sprintf("%.2f", ks$max_abs_rho_sim),
+    "Redundant with, NDVI" = vapply(ks$redundant_with_ndvi, function(x)
       if (is.na(x) || !nzchar(x)) "–" else paste(impl_label(strsplit(x, ";")[[1]]), collapse = ", "), ""),
-    "Redundant (|ρ| ≥ 0.7) with, simulated" = vapply(ks$redundant_with_sim, function(x)
+    "Redundant with, simulated" = vapply(ks$redundant_with_sim, function(x)
       if (is.na(x) || !nzchar(x)) "–" else paste(impl_label(strsplit(x, ";")[[1]]), collapse = ", "), ""),
     check.names = FALSE)
   md_table(a4, "tableA4.md")
@@ -185,14 +199,19 @@ if (file.exists(file.path(tab_dir, "extent_grain_bootstrap.csv"))) {
     sprintf("%s (%s–%s)", fmt_sig(x$response[1]), fmt_sig(x$lo[1]), fmt_sig(x$hi[1]))
   scales <- c(paste0("w", SIZES), "landscape")
   slab <- c(paste(SIZES, "cells"), "landscape")
-  c1 <- do.call(rbind, lapply(c("ndvi", "r10"), function(g) do.call(rbind, lapply(ext_metrics, function(m) {
-    row <- data.frame(Data = if (g == "ndvi") "NDVI" else "Simulated, range 10",
-                      Implementation = impl_label(m), check.names = FALSE)
+  c1_part <- function(g) do.call(rbind, lapply(ext_metrics, function(m) {
+    row <- data.frame(Implementation = impl_label(m), check.names = FALSE)
     for (k in seq_along(scales)) row[[slab[k]]] <- cell(eb[eb$group == g & eb$scale == scales[k] &
                                                          eb$metric == m & eb$test == "permute", ])
     row
-  }))))
-  md_table(c1, "tableC1.md")
+  }))
+  c1n <- c1_part("ndvi")
+  c1s <- c1_part("r10")
+  writeLines(c("(a) NDVI windows", "", md_lines(c1n), "",
+               "(b) Simulated landscapes with a range of 10 cells", "", md_lines(c1s)),
+             file.path(md_dir, "tableC1.md"), useBytes = TRUE)
+  write.csv(rbind(cbind(Data = "NDVI", c1n), cbind(Data = "Simulated, range 10", c1s)),
+            file.path(tab_dir, "ms_tableC1.csv"), row.names = FALSE)
   ## grain: 15-cell windows at 30, 60 and 120 m, windows of about 900 m (31 cells
   ## at 30 m, 15 at 60 m, 7 at 120 m) and 7-cell windows at 60 m
   gcols <- list(c(30L, 15L), c(60L, 15L), c(120L, 15L), c(30L, 31L), c(120L, 7L), c(60L, 7L))
