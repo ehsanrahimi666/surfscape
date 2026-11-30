@@ -71,6 +71,33 @@ unbinned_metrics <- function(r) {
     terra_geary = as.numeric(geary)[1])
 }
 
+## geodiv metrics that depend on the arrangement of values, and terra; used
+## where the bearing-area fits of geodiv (sk, spk, svk) would dominate the
+## computing time and are not needed, because those metrics are compositional
+geodiv_arrangement <- c("s10z", "sdq", "sdq6", "sdr", "sds", "ssc")
+
+mixed_unbinned_metrics <- function(r) {
+  gd <- asNamespace("geodiv")
+  out <- vapply(geodiv_arrangement, function(fn)
+    as.numeric(.guard(paste0("geodiv_", fn), get(fn, gd)(r)))[1], numeric(1))
+  names(out) <- paste0("geodiv_", geodiv_arrangement)
+  sfd <- .guard("geodiv_sfd", geodiv::sfd(r, silent = TRUE))
+  scl <- .guard("geodiv_scl", unlist(geodiv::scl(r)), n = 4L)
+  stx <- .guard("geodiv_stxr", unlist(geodiv::stxr(r)), n = 2L)
+  srw <- .guard("geodiv_srw", unlist(geodiv::srw(r)), n = 3L)
+  moran <- .guard("terra_moran", terra::autocor(r, method = "moran", global = TRUE))
+  geary <- .guard("terra_geary", terra::autocor(r, method = "geary", global = TRUE))
+  c(out,
+    geodiv_sfd = as.numeric(sfd)[1],
+    geodiv_scl20 = as.numeric(scl)[1],
+    geodiv_str20 = as.numeric(stx)[1],
+    geodiv_srw = as.numeric(srw)[1],
+    geodiv_srwi = as.numeric(srw)[2],
+    geodiv_shw = as.numeric(srw)[3],
+    terra_moran = as.numeric(moran)[1],
+    terra_geary = as.numeric(geary)[1])
+}
+
 ## terra only, for the extent and grain analyses
 terra_metrics <- function(r) {
   c(terra_moran = as.numeric(.guard("terra_moran",

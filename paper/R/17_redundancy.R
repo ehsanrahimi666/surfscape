@@ -1,4 +1,5 @@
-## Redundancy among metrics and selection of a key subset.
+## Redundancy among metrics and selection of a key subset, from the observed
+## values of the implementations in the benchmark windows.
 
 suppressPackageStartupMessages({
   library(here)
@@ -6,6 +7,7 @@ suppressPackageStartupMessages({
 
 obs <- readRDS(here("output", "rds", "benchmark_main_observed.rds"))
 summ_all <- read.csv(here("output", "tables", "benchmark_main_summary.csv"))
+summ_all <- summ_all[summ_all$stratum == "all", ]
 summ <- summ_all[summ_all$protocol == "fixed", ]
 
 usable <- function(m) {
@@ -31,12 +33,12 @@ cl <- stats::cutree(hc, h = 0.3)
 saveRDS(hc, here("output", "rds", "redundancy_hclust_ndvi.rds"))
 
 cat_of <- function(m, L, protocol = "fixed") {
-  x <- summ_all$category[summ_all$metric == m & summ_all$landscape == L &
+  x <- summ_all$category[summ_all$metric == m & summ_all$pool == L &
                            summ_all$protocol == protocol]
   if (length(x)) x[1] else NA_character_
 }
 inv_of <- function(m, test) {
-  x <- summ[summ$metric == m & summ$landscape == "ndvi", paste0(test, "_invariant")]
+  x <- summ[summ$metric == m & summ$pool == "ndvi", paste0(test, "_invariant")]
   if (length(x)) x[1] else NA
 }
 groups <- data.frame(metric = common, cluster = cl[common],

@@ -1,6 +1,10 @@
-library(terra)
-library(here)
-library(surfscape)
+## Gaussian random fields of 201 x 201 cells (exponential correlation,
+## practical ranges of 3, 10 and 30 cells; ten landscapes each), with an
+## independent field of the same range for the landscape-wide rearrangement,
+## and samples of non-overlapping windows in each landscape.
+
+source(here::here("R", "common.R"))
+dir.create(here("data", "derived", "sim"), showWarnings = FALSE)
 
 ranges <- c(3, 10, 30)
 nrep <- 10L
@@ -28,4 +32,20 @@ for (i in seq_len(nrow(grid))) {
   grid$lag1_landscape[i] <- lag1(z)
 }
 write.csv(grid, here("output", "tables", "simulated_landscapes.csv"), row.names = FALSE)
+
+win <- list()
+for (i in seq_len(nrow(grid))) {
+  for (set in c("bench15", "extent")) {
+    for (w in if (set == "bench15") 15L else SIZES) {
+      cand <- lattice_centres(size, size, w)
+      set.seed(300000L + 1000L * match(set, c("bench15", "extent")) + 10L * w + i)
+      cells <- sort(if (length(cand) > 10L) sample(cand, 10L) else cand)
+      win[[length(win) + 1L]] <- data.frame(set = set, w = w, id = grid$id[i],
+                                            range = grid$range[i], cell = cells)
+    }
+  }
+}
+win <- do.call(rbind, win)
+write.csv(win, here("output", "tables", "simulated_windows.csv"), row.names = FALSE)
 print(aggregate(cbind(lag1_landscape, lag1_expected) ~ range, grid, mean))
+print(with(win, table(paste(set, w), range)))

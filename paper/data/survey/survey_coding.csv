@@ -1,0 +1,22 @@
+id,included,exclusion_reason,metrics_in_abstract,interpretation,excerpt
+W1515383398,no,not a landscape application (materials science),,,
+W2514678010,yes,,surface metrics not named,configurational term (connectivity),used surface metrics of connectivity to model the genetic continuity between populations
+W2234064036,no,not a landscape-ecological application (geomorphometry),,,
+W2343448259,no,patch shape indices of vector maps,,,
+W2800062729,yes,,surface metrics not named,undifferentiated (texture or homogeneity),surface metrics (image texture)
+W3014155095,yes,,surface metrics not named,configurational term (connectivity),quantify landscape connectivity between pairs of sampling sites using gradient-surface metrics
+W3174283354,no,review of software,,,
+W3186333680,yes,,surface metrics not named (software description),undifferentiated (heterogeneity),provide continuous measures of landscape heterogeneity for landscape pattern analysis
+W3157035628,no,metrics are not gradient surface metrics,,,
+W3134883365,no,review of seafloor terrain studies,,,
+W4210762534,no,conceptual synthesis without application,,,
+W4363672591,yes,,compositional metric named (skewness of elevation) with texture metrics,undifferentiated (complexity),surface complexity metrics (e.g.
+W4388869497,no,not a landscape-ecological application (geomorphology),,,
+W4401371134,yes,,arrangement-dependent metrics named (Sds; Sdq; Stdi),undifferentiated (pattern and heterogeneity),describing landscape patterns and heterogeneity at the block scale
+W4399879637,yes,,compositional metric named (temperature amplitude) with aggregation metrics,components distinguished,Significant UHI and TMI were revealed by temperature amplitude
+W4415198780,yes,,surface metrics not named,configurational term (spatial pattern),to quantify differences in the spatial pattern of summer roost suitability
+W4407754007,yes,,surface metrics described as analogues of heterogeneity; dominance and edge density,both components attributed to the metrics,GSMs are useful to describe the landscape composition and configuration of structural diversity
+W4406799839,yes,,compositional metrics named (Sa; Sku; Ssk) with autocorrelation and texture metrics,configurational term for a mixed metric (clustering),indicating strong spatial clustering in areas with increasing NDVI
+W7116313222,yes,,compositional metric named (roughness) with other continuous measures,undifferentiated (complexity),vegetation was more complex in terms of roughness
+W7160835730,no,review,,,
+W7163357313,no,conceptual framework without application,,,

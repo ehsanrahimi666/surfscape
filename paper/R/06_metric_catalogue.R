@@ -4,10 +4,11 @@ suppressPackageStartupMessages({
   library(here)
   library(surfscape)
 })
+pv <- function(p) paste(p, as.character(utils::packageVersion(p)))
 
 bi <- ss_metric_list()
 builtin <- data.frame(
-  implementation = paste0("surfscape_", bi$metric), package = "surfscape 0.3.0",
+  implementation = paste0("surfscape_", bi$metric), package = pv("surfscape"),
   call = paste0("ss_metrics(..., metrics = \"", bi$metric, "\")"),
   definition = bi$definition,
   settings = ifelse(bi$metric %in% c("sent", "srao"), "32 bins",
@@ -44,7 +45,7 @@ gd <- rbind(
   c("srwi", "radial wavelength index"),
   c("shw", "mean half wavelength of the radial spectrum"))
 geodiv <- data.frame(
-  implementation = paste0("geodiv_", gd[, 1]), package = "geodiv 1.1.1",
+  implementation = paste0("geodiv_", gd[, 1]), package = pv("geodiv"),
   call = paste0(sub("^(scl20)$", "scl", sub("^(str20)$", "stxr",
                sub("^(srwi|shw)$", "srw", gd[, 1]))), "(window)"),
   definition = gd[, 2], settings = "window passed as SpatRaster, cell size 30",
@@ -54,7 +55,7 @@ tx <- c(contrast = "contrast", dissimilarity = "dissimilarity", homogeneity = "h
         ASM = "angular second moment", entropy = "entropy", mean = "GLCM mean",
         variance = "GLCM variance", correlation = "correlation")
 glcmtex <- do.call(rbind, lapply(c("range", "prob"), function(q) data.frame(
-  implementation = paste0("glcmtex_", q, "_", names(tx)), package = "GLCMTextures 0.6.3",
+  implementation = paste0("glcmtex_", q, "_", names(tx)), package = pv("GLCMTextures"),
   call = "glcm_textures(quantized window, w = NULL, n_levels = 16, quant_method = \"none\")",
   definition = paste("GLCM", tx),
   settings = paste0("16 grey levels, ", if (q == "range") "equal-range" else "equal-probability",
@@ -64,13 +65,13 @@ gp <- c(contrast = "contrast", dissimilarity = "dissimilarity", homogeneity = "h
         second_moment = "second moment", entropy = "entropy", mean = "mean",
         variance = "variance", correlation = "correlation")
 glcmpkg <- data.frame(
-  implementation = paste0("glcmpkg_", names(gp)), package = "glcm 1.6.6",
+  implementation = paste0("glcmpkg_", names(gp)), package = pv("glcm"),
   call = "glcm(window, n_grey = 16, window = c(13, 13), shift = 4 directions)",
   definition = paste("GLCM", gp), settings = "16 grey levels, equal-range quantization, statistic averaged over shifts (0,1), (1,1), (1,0), (1,-1)",
   binned = TRUE)
 others <- data.frame(
   implementation = c("terra_moran", "terra_geary", "rasterdiv_shannon", "rasterdiv_rao"),
-  package = c("terra 1.9-50", "terra 1.9-50", "rasterdiv 0.3.8", "rasterdiv 0.3.8"),
+  package = c(pv("terra"), pv("terra"), pv("rasterdiv"), pv("rasterdiv")),
   call = c("autocor(window, method = \"moran\", global = TRUE)",
            "autocor(window, method = \"geary\", global = TRUE)",
            "Shannon(window, window = 15, na.tolerance = 0)",
@@ -83,4 +84,27 @@ others <- data.frame(
 
 cat_tab <- rbind(builtin, geodiv, others[1:2, ], glcmtex, glcmpkg, others[3:4, ])
 stopifnot(nrow(cat_tab) == 75L, !anyDuplicated(cat_tab$implementation))
+
+## class expected from the definition of each implementation: compositional
+## when the metric is a function of the values of the window only,
+## configurational when it is a function of their ranks only (a count of
+## local maxima; grey levels with equal numbers of cells set separately for
+## each surface), mixed otherwise
+values_only <- c(paste0("surfscape_", c("smean", "sa", "sq", "ssk", "sku", "sp", "sv", "sz",
+                                        "s10z", "scv", "sent", "srao")),
+                 paste0("geodiv_", c("sa", "sq", "ssk", "sku", "smean", "sv", "sph", "sbi",
+                                     "sci", "svi", "sk", "spk", "svk")),
+                 "rasterdiv_shannon", "rasterdiv_rao")
+ranks_only <- "geodiv_sds"
+ranks_only_own <- c(ranks_only, grep("^glcmtex_prob_", cat_tab$implementation, value = TRUE))
+cat_tab$expected_fixed <- ifelse(cat_tab$implementation %in% values_only, "compositional",
+                          ifelse(cat_tab$implementation %in% ranks_only, "configurational", "mixed"))
+cat_tab$expected_own <- ifelse(cat_tab$implementation %in% values_only, "compositional",
+                        ifelse(cat_tab$implementation %in% ranks_only_own, "configurational",
+                               "mixed"))
+cat_tab$basis <- ifelse(cat_tab$implementation %in% values_only, "values of the window only",
+                 ifelse(cat_tab$implementation %in% ranks_only, "count of local maxima (ranks only)",
+                 ifelse(cat_tab$implementation %in% ranks_only_own,
+                        "grey levels from ranks when set per surface",
+                        "positions and values")))
 write.csv(cat_tab, here("output", "tables", "metric_catalogue.csv"), row.names = FALSE)

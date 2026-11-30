@@ -1,13 +1,13 @@
-## How the room for configuration depends on composition: across the 100 NDVI
-## windows, the spread of a metric among random arrangements of the same
-## values, against the evenness of the values in the window.
+## How the room for configuration depends on composition: across the NDVI
+## benchmark windows, the spread of a metric among random arrangements of the
+## same values, against the evenness of the values in the window.
 
 suppressPackageStartupMessages({
   library(here)
   library(surfscape)
 })
 
-files <- list.files(here("output", "rds", "units"), pattern = "^ndvi_chunk.*\\.rds$",
+files <- list.files(here("output", "rds", "units"), pattern = "^bench_ndvi_.*\\.rds$",
                     full.names = TRUE)
 bl <- lapply(files, function(f) readRDS(f)$results$builtin_fixed)
 cb <- ss_benchmark_combine(bl)

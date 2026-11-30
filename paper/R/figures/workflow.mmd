@@ -1,0 +1,25 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "fontSize": "17px", "primaryColor": "#ffffff", "primaryBorderColor": "#333333", "lineColor": "#444444", "primaryTextColor": "#111111", "edgeLabelBackground": "#ffffff"}, "flowchart": {"curve": "basis", "nodeSpacing": 30, "rankSpacing": 30, "htmlLabels": true, "wrappingWidth": 420}}}%%
+flowchart TD
+  A["<b>1. Question</b> about a continuous surface (e.g. NDVI, canopy height)"]
+  B["<b>2. Scale:</b> choose window sizes relative to the range of the semivariogram"]
+  C(["<b>3. Which component does the question concern?</b><br/>for 'heterogeneity', state which, or measure both"])
+  D["<b>Composition</b><br/>metrics of the window values<br/>(mean, Sq, Ssk, Sku, entropy)"]
+  E["<b>Configuration</b><br/>metrics that use positions<br/>(autocorrelation, GLCM, slope, lacunarity)"]
+  F["<b>4. Test the implementation</b> with the settings used:<br/>permutation, shift, stretch and reshape at graded strengths"]
+  G(["response to composition / response to arrangement<br/>at matched magnitude below 0.1?"])
+  H["interpret as configuration;<br/>check the room for arrangement<br/>(spread and evenness of values)"]
+  I["report as mixed; use a rank-based version<br/>(e.g. equal-probability grey levels<br/>per surface) or decompose"]
+  J(["<b>5. Comparing dates or places?</b>"])
+  K["<b>decompose</b> each difference into<br/>compositional and configurational parts"]
+  L["report each value with<br/>the component it measures"]
+  A --> B --> C
+  C -->|values present| D
+  C -->|arrangement| E
+  E --> F --> G
+  G -->|yes| H
+  G -->|no| I
+  D --> J
+  H --> J
+  I --> J
+  J -->|yes| K
+  J -->|no| L
