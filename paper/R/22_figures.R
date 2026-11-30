@@ -234,7 +234,7 @@ if ("fig3" %in% which_figs) {
 ## ---- Figure 4: responses at graded strengths ---------------------------------
 ## (a-d) standardised response against test magnitude for four implementations
 ## (NDVI windows); (e) ratio of the response to composition to the response to
-## permutation at magnitudes of 0.25 and 0.5 SD for every implementation that responds
+## permutation at magnitudes of 0.3 and 0.4 SD for every implementation that responds
 ## to arrangement; (f) Spearman correlation between the ranking of the
 ## implementations by this ratio at each combination of strengths and the
 ## reference ranking.
@@ -258,7 +258,7 @@ if ("fig4" %in% which_figs) {
          xlab = "magnitude (SD)", ylab = if (i == 1) "response (SD)" else "")
     axis(1, at = c(0.03, 0.1, 0.3, 1), labels = c("0.03", "0.1", "0.3", "1"), cex.axis = 0.9)
     axis(2, at = 10^(-2:1), labels = c("0.01", "0.1", "1", "10"), las = 1, cex.axis = 0.9)
-    abline(v = c(0.25, 0.5), col = "grey70", lty = 3)
+    abline(v = c(0.3, 0.4), col = "grey70", lty = 3)
     for (tt in names(tcol)) {
       y <- x[x$test == tt, ]
       if (!nrow(y)) next
@@ -270,9 +270,9 @@ if ("fig4" %in% which_figs) {
           adj = 0, line = 0.4)
     box(lwd = 0.6)
   }
-  ## (e) ratios at 0.25 SD (filled) and 0.5 SD (open)
-  r2 <- ra[abs(ra$magnitude - 0.25) < 1e-9 & is.finite(ra$ratio) & ra$ratio > 0, ]
-  r5 <- ra[abs(ra$magnitude - 0.5) < 1e-9 & is.finite(ra$ratio) & ra$ratio > 0, ]
+  ## (e) ratios at 0.3 SD (filled) and 0.4 SD (open)
+  r2 <- ra[abs(ra$magnitude - 0.3) < 1e-9 & is.finite(ra$ratio) & ra$ratio > 0, ]
+  r5 <- ra[abs(ra$magnitude - 0.4) < 1e-9 & is.finite(ra$ratio) & ra$ratio > 0, ]
   mets <- unique(r2$metric[r2$pool == "ndvi"])
   mets <- mets[order(r2$ratio[r2$pool == "ndvi"][match(mets, r2$metric[r2$pool == "ndvi"])])]
   nm <- length(mets)
@@ -331,7 +331,7 @@ if ("fig4" %in% which_figs) {
   plot.new()
   legend(0, 0.9, legend = tlab, col = tcol, lwd = 1.2, pch = 16, pt.cex = 0.6, bty = "n",
          horiz = TRUE, title = "(a–d) test", title.adj = 0, cex = 0.9)
-  legend(0.62, 0.9, legend = c("NDVI", "simulated, range 10", "0.25 SD", "0.5 SD"),
+  legend(0.62, 0.9, legend = c("NDVI", "simulated, range 10", "0.3 SD", "0.4 SD"),
          pch = c(15, 15, 16, 1), col = c("#08519c", "grey45", "black", "black"), bty = "n",
          horiz = TRUE, title = "(e) windows and magnitude", title.adj = 0, cex = 0.9)
   invisible(dev.off())
@@ -360,8 +360,8 @@ if ("fig6" %in% which_figs) {
   dwp$type <- ifelse(dwp$stratum_a == dwp$stratum_b, "same", "different")
   dw <- read.csv(here("output", "tables", "decomposition_time_w15.csv"))
   fig_open("Fig6_decomposition.png", 7.4)
-  layout(matrix(c(1, 2, 3, 4, 4, 4, 5, 5, 5), 3, byrow = TRUE), widths = c(3.05, 1.7, 1.75),
-         heights = c(4.35, 2.55, 0.5))
+  layout(matrix(c(1, 2, 3, 4, 4, 4, 5, 5, 5), 3, byrow = TRUE), widths = c(3.1, 1.68, 1.72),
+         heights = c(4.35, 2.45, 0.5))
   nm <- length(ma)
   strip_panel <- function(d, title, by, cols, left) {
     par(mai = c(0.42, left, 0.3, 0.05), mgp = c(1.5, 0.35, 0), tcl = -0.15)
@@ -371,7 +371,7 @@ if ("fig6" %in% which_figs) {
     abline(v = 0.5, col = "grey70", lty = 3, lwd = 0.8)
     axis(1, at = c(0, 0.5, 1), labels = c("0", "0.5", "1"), cex.axis = 0.95)
     if (left > 0.5) axis(2, at = nm:1, labels = impl_label(ma), las = 1, tick = FALSE,
-                         cex.axis = 0.95, line = -0.5)
+                         cex.axis = 0.95, line = -0.1)
     title(main = title, cex.main = 1, font.main = 1, adj = 0, line = 0.5)
     off <- seq(-0.24, 0.24, length.out = length(cols))
     for (i in seq_along(ma)) {
@@ -383,7 +383,7 @@ if ("fig6" %in% which_figs) {
         y <- nm + 1 - i + off[k]
         if (length(v) <= 30) {
           set.seed(i * 10 + k)
-          points(v, y + runif(length(v), -0.05, 0.05), pch = 16, cex = 0.4,
+          points(v, y + runif(length(v), -0.05, 0.05), pch = 16, cex = 0.55,
                  col = adjustcolor(cols[k], 0.6))
           segments(median(v), y - 0.1, median(v), y + 0.1, lwd = 2.2, col = cols[k])
         } else {
@@ -397,14 +397,14 @@ if ("fig6" %in% which_figs) {
     }
     box(lwd = 0.6)
   }
-  strip_panel(dt, "(a) Change 2013–2023,\nlandscapes", "dominant", lc3, 1.35)
+  strip_panel(dt, "(a) Change 2013–2023,\nlandscapes", "dominant", lc3, 1.5)
   strip_panel(dp, "(b) Between\nlandscapes, 2013", "type", pc2, 0.08)
   strip_panel(dwp, "(c) Between 15-cell\nwindows, 2013", "type", pc2, 0.08)
   ## (d) components of the change in 15-cell windows, by stratum
   mc <- c("sq", "sent", "sr1", "gcor", "gcon", "sdq", "slac")
   st <- c("bare", "cropland", "built-up", "mixed")
   ccol <- c(global = "#9ecae1", local = "#3182bd", config = "#d95f02")
-  par(mai = c(0.42, 1.35, 0.42, 0.1), mgp = c(1.5, 0.35, 0), tcl = -0.15)
+  par(mai = c(0.42, 1.5, 0.42, 0.1), mgp = c(1.5, 0.35, 0), tcl = -0.15)
   gap <- 0.12
   plot(NA, xlim = c(0, 4 + 3 * gap), ylim = c(0.5, length(mc) + 0.5), axes = FALSE, yaxs = "i",
        xaxs = "i", xlab = "share of the mean absolute change, by land-cover stratum of the window",
@@ -412,7 +412,7 @@ if ("fig6" %in% which_figs) {
   title(main = "(d) Change 2013–2023, 15-cell windows", cex.main = 1, font.main = 1, adj = 0,
         line = 1.5)
   axis(2, at = length(mc):1, labels = impl_label(paste0("surfscape_", mc)), las = 1, tick = FALSE,
-       cex.axis = 0.95, line = -0.5)
+       cex.axis = 0.95, line = -0.1)
   for (j in seq_along(st)) {
     x0 <- (j - 1) * (1 + gap)
     text(x0 + 0.5, length(mc) + 0.62, st[j], cex = 0.95, xpd = NA, adj = c(0.5, 0))
@@ -550,10 +550,11 @@ if ("fig5" %in% which_figs) {
     points(i, q[, 2], col = mcol[k], pch = 16, cex = 0.6)
   }
   box(lwd = 0.6)
-  ## (f) grain: response to permutation at 30, 60 and 120 m, windows of 15 and 7 cells
+  ## (f) grain: response to permutation at 30, 60 and 120 m, in 15-cell windows and
+  ## in windows of about 900 m (31 cells at 30 m, 15 at 60 m, 7 at 120 m)
   par(mai = c(0.42, 0.52, 0.3, 0.08), mgp = c(1.5, 0.35, 0), tcl = -0.15)
   gx <- list(c("ndvi", "w15"), c("grain", "g60_w15"), c("grain", "g120_w15"),
-             c("ndvi", "w7"), c("grain", "g60_w7"), c("grain", "g120_w7"))
+             c("ndvi", "w31"), c("grain", "g60_w15"), c("grain", "g120_w7"))
   gl <- c("30", "60", "120", "30", "60", "120")
   x <- do.call(rbind, lapply(seq_along(gx), function(j) {
     y <- eb[eb$group == gx[[j]][1] & eb$scale == gx[[j]][2] & eb$test == "permute" &
@@ -568,7 +569,7 @@ if ("fig5" %in% which_figs) {
   axis(2, at = at, labels = format(at, scientific = FALSE, drop0trailing = TRUE), las = 1,
        cex.axis = 0.85)
   abline(v = 3.5, col = "grey70")
-  mtext(c("15-cell windows", "7-cell windows"), side = 3, at = c(2, 5), line = -1, cex = 0.6)
+  mtext(c("15 cells", "about 900 m"), side = 3, at = c(2, 5), line = -1, cex = 0.6)
   title(main = "(f) Permutation, by grain", cex.main = 0.95, font.main = 1, adj = 0, line = 0.4)
   for (k in seq_along(mets)) {
     y <- x[x$metric == mets[k], ]

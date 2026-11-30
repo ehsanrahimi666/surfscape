@@ -27,6 +27,7 @@ ids <- sort(unique(ws$landscape))
 for (k in seq(wa[1], length(ids), by = wa[2])) {
   f_out <- unit_file(paste0("geodivc_", ids[k]))
   if (file.exists(f_out)) next
+  if (deadline_reached(170)) break
   z <- ndvi_landscape(ids[k], "2013")
   z23 <- ndvi_landscape(ids[k], "2023")
   ext_log_reset()

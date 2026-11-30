@@ -39,6 +39,7 @@ for (i in seq_len(nrow(mine))) {
   u <- mine[i, ]
   f_out <- unit_file(u$unit)
   if (file.exists(f_out)) next
+  if (deadline_reached(300)) break
   ext_log_reset()
   res <- list()
   if (u$type == "sim") {

@@ -50,7 +50,7 @@ groups <- data.frame(metric = common, cluster = cl[common],
 write.csv(groups[order(groups$cluster, groups$metric), ],
           here("output", "tables", "redundancy_clusters.csv"), row.names = FALSE)
 
-## preference lists by role (rules ii and iv of Section 2.7: implementations
+## preference lists by role (rules i and ii of Appendix A4: implementations
 ## computable both in moving windows and for a whole landscape, rasterdiv and
 ## glcm therefore excluded). Within each role the first candidate that is not
 ## redundant (|rho| >= 0.7) with an already selected metric in both the NDVI

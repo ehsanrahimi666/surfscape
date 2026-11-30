@@ -1,7 +1,7 @@
 ## Runs the complete analysis, from the download of the Landsat and WorldCover
 ## inputs to the tables, figures and numbers of the manuscript. Each step is a
 ## separate R process, so that the steps can also be run one at a time. The
-## steps that are split into units of work (08, 09, 10) accept a worker number
+## steps that are split into units of work (08, 09, 10, 11) accept a worker number
 ## and the number of workers, so that they can be run in parallel processes;
 ## finished units are skipped, so an interrupted run can be resumed.
 

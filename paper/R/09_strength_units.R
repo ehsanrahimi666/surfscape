@@ -31,6 +31,17 @@ units <- rbind(
              id = sort(unique(ws$landscape))),
   data.frame(unit = paste0("strength_sim_", sim$id), type = "sim", id = sim$id))
 units$seed <- 950000L + seq_len(nrow(units)) * 100L
+units$part <- 0L
+## simulated landscapes without a complete unit are run in two halves of five
+## windows each, so that a unit fits in a call of limited duration
+half <- units$type == "sim" & !file.exists(vapply(units$unit, unit_file, ""))
+if (any(half)) {
+  h <- units[rep(which(half), each = 2L), ]
+  h$part <- rep(1:2, sum(half))
+  h$unit <- paste0(h$unit, "_h", h$part)
+  h$seed <- h$seed + 50L * (h$part - 1L)
+  units <- rbind(units[!half, ], h)
+}
 mine <- units[seq(wa[1], nrow(units), by = wa[2]), ]
 
 ## rank-preserving reshape of strength t: a weighted mean of the standardised
@@ -63,6 +74,7 @@ for (i in seq_len(nrow(mine))) {
   u <- mine[i, ]
   f_out <- unit_file(u$unit)
   if (file.exists(f_out)) next
+  if (deadline_reached(230)) break
   if (u$type == "ndvi") {
     z <- ndvi_landscape(u$id, "2013")
     z23 <- ndvi_landscape(u$id, "2023")
@@ -71,6 +83,8 @@ for (i in seq_len(nrow(mine))) {
   } else {
     z <- rast(here(sim$file_landscape[sim$id == u$id]))
     cells <- sw$cell[sw$id == u$id]
+    if (u$part > 0L) cells <- if (u$part == 1L) head(cells, ceiling(length(cells) / 2)) else
+      tail(cells, floor(length(cells) / 2))
     skew <- 2
   }
   ext_log_reset()

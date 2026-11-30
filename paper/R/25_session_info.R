@@ -48,6 +48,12 @@ output/tables/target_ties_check.csv,R/19_checks.R,data/derived/landscapes
 output/survey/survey_coded.csv,R/20_literature_survey.R,data/raw/survey; data/survey/survey_coding.csv
 output/tables/strength_ratios.csv,R/21_summaries.R,output/tables/strength_responses.csv
 output/tables/extent_grain_bootstrap.csv,R/21_summaries.R,output/rds/units
+output/tables/decomposition_share_time_space.csv,R/21_summaries.R,output/tables/decomposition_time_landscape.csv; output/tables/decomposition_space_landscapes.csv
+output/tables/extent_class_changes.csv,R/21_summaries.R,output/tables/extent_grain_summary.csv; output/tables/benchmark_main_summary.csv
+output/tables/extent_response_trends.csv,R/21_summaries.R,output/tables/extent_grain_bootstrap.csv
+output/tables/extent_gtp_target_check.csv,R/21_summaries.R,output/rds/units
+output/tables/decomposition_studyarea_dominance.csv,R/21_summaries.R,output/rasters/decomposition_w15_studyarea.tif
+output/tables/subset_selected.csv,R/17_redundancy.R,output/rds/benchmark_main_observed.rds
 output/tables/numbers.csv,R/24_numbers.R,output/tables")
 info <- lapply(lineage$output, function(f) {
   p <- here(f)

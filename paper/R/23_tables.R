@@ -131,7 +131,7 @@ cmax_of <- function(m, pool) {
   if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
 }
 ratios <- if (file.exists(file.path(tab_dir, "strength_ratios.csv"))) need("strength_ratios.csv") else NULL
-ratio_of <- function(m, pool, mag = 0.25) {
+ratio_of <- function(m, pool, mag = 0.3) {
   if (is.null(ratios)) return(NA_real_)
   x <- ratios$ratio[ratios$metric == m & ratios$pool == pool & abs(ratios$magnitude - mag) < 1e-9]
   if (length(x)) x[1] else NA_real_
@@ -144,17 +144,34 @@ a3[["Perm., NDVI"]] <- fmt_sig(vapply(catalogue$implementation, r_of, 0, pool = 
 a3[["Comp., NDVI"]] <- fmt_sig(vapply(catalogue$implementation, cmax_of, 0, pool = "ndvi"))
 a3[["Signif., NDVI"]] <- fmt_f(sig$signif[match(paste("ndvi", catalogue$implementation),
                                                 paste(sig$pool, sig$metric))], 2)
-a3[["Ratio 0.25, r10"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "sim"))
-a3[["Ratio 0.5, r10"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "sim", mag = 0.5))
-a3[["Ratio 0.25, NDVI"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "ndvi"))
-a3[["Ratio 0.5, NDVI"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "ndvi", mag = 0.5))
+a3[["Ratio 0.3, r10"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "sim"))
+a3[["Ratio 0.4, r10"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "sim", mag = 0.4))
+a3[["Ratio 0.3, NDVI"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "ndvi"))
+a3[["Ratio 0.4, NDVI"]] <- fmt_sig(vapply(catalogue$implementation, ratio_of, 0, pool = "ndvi", mag = 0.4))
 md_table(a3, "tableA3.md")
 
 ## ---- Table A4: key subset -----------------------------------------------------------
 if (file.exists(file.path(tab_dir, "subset_selected.csv"))) {
   ks <- need("subset_selected.csv")
-  ks$metric <- impl_label(ks$metric)
-  md_table(ks, "tableA4.md")
+  role_names <- c(location = "Location of values", spread = "Spread of values",
+                  shape = "Shape of the distribution", diversity = "Diversity of values",
+                  configuration_autocorrelation = "Arrangement: autocorrelation",
+                  configuration_texture = "Arrangement: texture")
+  cls <- c(compositional = "C", configurational = "K", mixed = "M")
+  a4 <- data.frame(
+    Role = role_names[ks$role],
+    Implementation = impl_label(ks$metric),
+    "Class, fixed range (NDVI / simulated)" = paste(cls[ks$category_ndvi], cls[ks$category_r10], sep = " / "),
+    "Class, own range (NDVI / simulated)" = ifelse(is.na(ks$category_ndvi_own), "–",
+      paste(cls[ks$category_ndvi_own], cls[ks$category_r10_own], sep = " / ")),
+    "Largest |ρ|, NDVI" = sprintf("%.2f", ks$max_abs_rho_ndvi),
+    "Largest |ρ|, simulated" = sprintf("%.2f", ks$max_abs_rho_sim),
+    "Redundant (|ρ| ≥ 0.7) with, NDVI" = vapply(ks$redundant_with_ndvi, function(x)
+      if (is.na(x) || !nzchar(x)) "–" else paste(impl_label(strsplit(x, ";")[[1]]), collapse = ", "), ""),
+    "Redundant (|ρ| ≥ 0.7) with, simulated" = vapply(ks$redundant_with_sim, function(x)
+      if (is.na(x) || !nzchar(x)) "–" else paste(impl_label(strsplit(x, ";")[[1]]), collapse = ", "), ""),
+    check.names = FALSE)
+  md_table(a4, "tableA4.md")
 }
 
 ## ---- Table C1: extent (NDVI and simulated, range 10) ---------------------------------
@@ -176,13 +193,18 @@ if (file.exists(file.path(tab_dir, "extent_grain_bootstrap.csv"))) {
     row
   }))))
   md_table(c1, "tableC1.md")
-  ## grain
+  ## grain: 15-cell windows at 30, 60 and 120 m, windows of about 900 m (31 cells
+  ## at 30 m, 15 at 60 m, 7 at 120 m) and 7-cell windows at 60 m
+  gcols <- list(c(30L, 15L), c(60L, 15L), c(120L, 15L), c(30L, 31L), c(120L, 7L), c(60L, 7L))
   c2 <- do.call(rbind, lapply(ext_metrics, function(m) {
     row <- data.frame(Implementation = impl_label(m), check.names = FALSE)
-    for (w in c(7L, 15L)) for (g in c(30L, 60L, 120L)) {
+    for (gw in gcols) {
+      g <- gw[1]
+      w <- gw[2]
       x <- if (g == 30L) eb[eb$group == "ndvi" & eb$scale == paste0("w", w), ] else
         eb[eb$group == "grain" & eb$scale == sprintf("g%d_w%d", g, w), ]
-      row[[sprintf("%d m, %d cells", g, w)]] <- cell(x[x$metric == m & x$test == "permute", ])
+      row[[sprintf("%d m, %d cells (%s m)", g, w, format(g * w, big.mark = ","))]] <-
+        cell(x[x$metric == m & x$test == "permute", ])
     }
     row
   }))
@@ -195,7 +217,8 @@ share <- function(comp, conf) ifelse(abs(comp) + abs(conf) > 0,
 dt <- need("decomposition_time_landscape.csv")
 dt$share <- share(dt$composition, dt$configuration)
 pooled <- function(comp, conf) {
-  a <- mean(abs(conf)); b <- mean(abs(comp))
+  ok <- is.finite(comp) & is.finite(conf)
+  a <- mean(abs(conf[ok])); b <- mean(abs(comp[ok]))
   if (a + b > 0) a / (a + b) else NA_real_
 }
 dp <- if (file.exists(file.path(tab_dir, "decomposition_space_landscapes.csv")))

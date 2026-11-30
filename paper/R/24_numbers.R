@@ -144,6 +144,19 @@ add("resp_sdq6_shift_ndvi", s2(r_of("geodiv_sdq6", "shift")), "benchmark_main_re
 add("resp_scl20_shift_ndvi", s2(r_of("geodiv_scl20", "shift")), "benchmark_main_responses.csv")
 add("n_bench_ndvi", unique(summ$n_windows[summ$pool == "ndvi" & summ$stratum == "all"])[1],
     "benchmark_main_summary.csv")
+gc <- tab("benchmark_geodiv_centred_responses.csv")
+gc_of <- function(variant, test) {
+  x <- gc[gc$variant == variant & gc$metric == "geodiv_scl20" & gc$test == test, ]
+  if (x$invariant[1]) 0 else x$response[1]
+}
+add("cent_scl20_perm_raw", s2(gc_of("raw", "permute")), "benchmark_geodiv_centred_responses.csv")
+add("cent_scl20_perm_centred", s2(gc_of("centred", "permute")), "benchmark_geodiv_centred_responses.csv")
+add("cent_scl20_reshape_raw", s2(gc_of("raw", "reshape")), "benchmark_geodiv_centred_responses.csv")
+add("cent_scl20_reshape_centred", s2(gc_of("centred", "reshape")), "benchmark_geodiv_centred_responses.csv")
+add("cent_scl20_scale_raw", s2(gc_of("raw", "scale")), "benchmark_geodiv_centred_responses.csv")
+tt <- tab("target_ties_check.csv")
+add("ties_grey_changed_30", sum(tt$cells_grey_level_changed[tt$grain == 30]), "target_ties_check.csv")
+add("ties_cells_30", f0(sum(tt$cells_tied_2013[tt$grain == 30])), "target_ties_check.csv")
 rd <- tab("rasterdiv_class_check.csv")
 add("rd_n_over100", rd$n_over_100, "rasterdiv_class_check.csv")
 add("rd_max_distinct", rd$max_distinct, "rasterdiv_class_check.csv")
@@ -153,9 +166,9 @@ add("n_dev_impl", length(unique(dev$implementation)), "classification_deviations
 ## graded strengths
 ra <- tab("strength_ratios.csv")
 rs <- tab("strength_rank_stability.csv")
-ref_mag <- 0.25
-add("ratio_ref_mag", "0.25", "R/21_summaries.R")
-add("ratio_hi_mag", "0.5", "R/21_summaries.R")
+ref_mag <- 0.3
+add("ratio_ref_mag", "0.3", "R/21_summaries.R")
+add("ratio_hi_mag", "0.4", "R/21_summaries.R")
 for (p in c("ndvi", "sim")) {
   x <- ra[ra$pool == p & abs(ra$magnitude - ref_mag) < 1e-9 & is.finite(ra$ratio), ]
   add(paste0("n_ratio_", p), nrow(x), "strength_ratios.csv")
@@ -172,12 +185,33 @@ for (p in c("ndvi", "sim")) {
     v <- x$ratio[x$metric == m]
     add(sprintf("ratio_%s_%s", p, m), if (length(v)) s2(v) else "NA", "strength_ratios.csv")
   }
+  grp <- list(corr = c("surfscape_gcor", "glcmtex_range_correlation", "glcmtex_prob_correlation",
+                       "glcmpkg_correlation"),
+              autocorr = c("surfscape_sr1", "terra_moran", "terra_geary"),
+              spectral = c("geodiv_srw", "geodiv_srwi", "geodiv_shw"),
+              contrast = c("surfscape_gcon", "surfscape_gdis", "glcmtex_range_contrast",
+                           "glcmtex_range_dissimilarity", "glcmtex_prob_contrast",
+                           "glcmtex_prob_dissimilarity", "glcmpkg_contrast", "glcmpkg_dissimilarity"),
+              slopelac = c("surfscape_sdq", "surfscape_sdr", "surfscape_slac"),
+              asm = c("surfscape_gasm", "glcmtex_range_ASM", "glcmtex_prob_ASM", "glcmpkg_second_moment"),
+              meanvar = c("glcmtex_range_mean", "glcmtex_range_variance", "glcmtex_prob_mean",
+                          "glcmtex_prob_variance", "glcmpkg_mean", "glcmpkg_variance"))
+  for (g in names(grp)) {
+    v <- x$ratio[x$metric %in% grp[[g]]]
+    add(sprintf("ratio_grp_%s_%s_min", g, p), s2(min(v)), "strength_ratios.csv")
+    add(sprintf("ratio_grp_%s_%s_max", g, p), s2(max(v)), "strength_ratios.csv")
+  }
   y <- rs[rs$pool == p, ]
   add(paste0("rank_min_", p), f1(min(y$spearman), 2), "strength_rank_stability.csv")
   add(paste0("rank_median_", p), f1(median(y$spearman), 2), "strength_rank_stability.csv")
   add(paste0("rank_n_", p), round(median(y$n)), "strength_rank_stability.csv")
 }
 add("n_strength_combos", nrow(rs[rs$pool == "ndvi", ]), "strength_rank_stability.csv")
+xr <- ra[abs(ra$magnitude - ref_mag) < 1e-9, ]
+wr <- merge(xr[xr$pool == "ndvi", c("metric", "ratio")], xr[xr$pool == "sim", c("metric", "ratio")],
+            by = "metric", suffixes = c("_ndvi", "_sim"))
+add("ratio_rank_ndvi_sim", f1(cor(wr$ratio_ndvi, wr$ratio_sim, method = "spearman",
+                                  use = "complete.obs"), 2), "strength_ratios.csv")
 
 ## evenness and the room for arrangement
 ev <- tab("evenness_configuration_room.csv")
@@ -187,9 +221,87 @@ for (m in ev$metric) {
 }
 add("even_sq", f1(ev$rho_evenness_sq[1], 2), "evenness_configuration_room.csv")
 
+## extent and grain
+if (file.exists(here("output", "tables", "extent_response_trends.csv"))) {
+  et <- tab("extent_response_trends.csv")
+  for (g in intersect(c("ndvi", "r03", "r10", "r30"), unique(et$group))) {
+    x <- et[et$group == g, ]
+    up <- x[x$perm_monotone & x$perm_last > x$perm_first, ]
+    add(sprintf("ext_n_mixed_%s", g), nrow(x), "extent_response_trends.csv")
+    add(sprintf("ext_n_perm_mono_%s", g), nrow(up), "extent_response_trends.csv")
+    add(sprintf("ext_perm_fold_med_%s", g), s2(median(up$perm_fold)), "extent_response_trends.csv")
+    add(sprintf("ext_perm_fold_min_%s", g), s2(min(up$perm_fold)), "extent_response_trends.csv")
+    add(sprintf("ext_perm_fold_max_%s", g), s2(max(up$perm_fold)), "extent_response_trends.csv")
+    add(sprintf("ext_comp_fold_min_%s", g), s2(min(up$comp_fold)), "extent_response_trends.csv")
+    add(sprintf("ext_comp_fold_max_%s", g), s2(max(up$comp_fold)), "extent_response_trends.csv")
+    add(sprintf("ext_comp_fold_med_%s", g), s2(median(up$comp_fold)), "extent_response_trends.csv")
+    add(sprintf("ext_n_comp_less_%s", g), sum(up$comp_fold < up$perm_fold), "extent_response_trends.csv")
+    add(sprintf("ext_not_mono_%s", g), paste(sort(setdiff(x$metric, up$metric)), collapse = ";"),
+        "extent_response_trends.csv", "implementations without a steady increase")
+  }
+  es2 <- tab("extent_grain_summary.csv")
+  x <- et[et$group == "ndvi", ]
+  up <- x$metric[x$perm_monotone & x$perm_last > x$perm_first]
+  sg <- es2[es2$pool == "ndvi" & es2$grain == 30 & es2$protocol == "fixed" & es2$metric %in% up, ]
+  add("ext_signif_w5_min", f1(min(sg$signif[sg$scale == "w5"]), 2), "extent_grain_summary.csv")
+  add("ext_signif_w5_max", f1(max(sg$signif[sg$scale == "w5"]), 2), "extent_grain_summary.csv")
+  add("ext_signif_w31_min", f1(min(sg$signif[sg$scale == "w31"]), 2), "extent_grain_summary.csv")
+  add("ext_signif_w61_min", f1(min(sg$signif[sg$scale == "w61"]), 2), "extent_grain_summary.csv")
+}
+
+## redundancy and the selected set of metrics
+if (file.exists(here("output", "tables", "subset_selected.csv"))) {
+  text_name <- c(surfscape_smean = "the window mean", surfscape_sq = "Sq", surfscape_sa = "Sa",
+                 surfscape_sz = "Sz", surfscape_ssk = "Ssk", surfscape_sku = "Sku",
+                 surfscape_sent = "Shannon entropy", surfscape_srao = "Rao's quadratic entropy",
+                 terra_moran = "Moran's I", surfscape_sr1 = "lag-1 autocorrelation",
+                 terra_geary = "Geary's C", surfscape_gcor = "GLCM correlation",
+                 glcmtex_range_correlation = "GLCM correlation with equal-range grey levels",
+                 glcmtex_prob_contrast = "GLCM contrast with equal-probability grey levels",
+                 glcmtex_prob_dissimilarity = "GLCM dissimilarity with equal-probability grey levels",
+                 glcmtex_prob_homogeneity = "GLCM homogeneity with equal-probability grey levels",
+                 surfscape_gcon = "GLCM contrast", glcmtex_range_contrast =
+                   "GLCM contrast with equal-range grey levels", surfscape_slac = "lacunarity",
+                 geodiv_sds = "the summit density of geodiv")
+  and_list2 <- function(x) if (length(x) < 2) x else
+    paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+  sel <- tab("subset_selected.csv")
+  strict <- tab("subset_strict_rule.csv")
+  stopifnot(all(c(sel$metric, strict$metric) %in% names(text_name)))
+  add("subset_phrase", and_list2(unname(text_name[sel$metric])), "subset_selected.csv")
+  add("subset_n", nrow(sel), "subset_selected.csv")
+  add("strict_phrase", and_list2(unname(text_name[strict$metric])), "subset_strict_rule.csv")
+  roles <- c("location", "spread", "shape", "diversity", "configuration_autocorrelation",
+             "configuration_texture")
+  add("subset_empty_roles", paste(setdiff(roles, sel$role), collapse = ";"), "subset_selected.csv",
+      "roles without a selected metric")
+  cn <- as.matrix(read.csv(here("output", "tables", "redundancy_spearman_ndvi.csv"), row.names = 1,
+                           check.names = FALSE))
+  cs <- as.matrix(read.csv(here("output", "tables", "redundancy_spearman_sim.csv"), row.names = 1,
+                           check.names = FALSE))
+  add("n_red_compared", nrow(cn), "redundancy_spearman_ndvi.csv")
+  add("n_red_excluded", nrow(tab("redundancy_excluded.csv")), "redundancy_excluded.csv")
+  add("n_red_groups_ndvi", length(unique(tab("redundancy_clusters.csv")$cluster)),
+      "redundancy_clusters.csv")
+  pairs <- list(sq_mean = c("surfscape_sq", "surfscape_smean"), sent_sq = c("surfscape_sent", "surfscape_sq"),
+                srao_sq = c("surfscape_srao", "surfscape_sq"),
+                gtpcon_moran = c("glcmtex_prob_contrast", "terra_moran"),
+                sr1_moran = c("surfscape_sr1", "terra_moran"))
+  for (k in names(pairs)) {
+    pr <- pairs[[k]]
+    if (all(pr %in% rownames(cn))) add(paste0("rho_", k, "_ndvi"), f1(cn[pr[1], pr[2]], 2),
+                                         "redundancy_spearman_ndvi.csv")
+    if (all(pr %in% rownames(cs))) add(paste0("rho_", k, "_sim"), f1(cs[pr[1], pr[2]], 2),
+                                         "redundancy_spearman_sim.csv")
+  }
+}
+
 ## decomposition of the 2013-2023 change and of differences between places
 share <- function(comp, conf) ifelse(abs(comp) + abs(conf) > 0, abs(conf) / (abs(comp) + abs(conf)), NA)
-pooled <- function(comp, conf) mean(abs(conf)) / (mean(abs(conf)) + mean(abs(comp)))
+pooled <- function(comp, conf) {
+  ok <- is.finite(comp) & is.finite(conf)
+  mean(abs(conf[ok])) / (mean(abs(conf[ok])) + mean(abs(comp[ok])))
+}
 dt <- tab("decomposition_time_landscape.csv")
 dt$share <- share(dt$composition, dt$configuration)
 for (m in unique(dt$metric)) {
@@ -233,6 +345,23 @@ for (m in c("surfscape_sr1", "terra_moran", "terra_geary", "surfscape_gcor", "su
   add(paste0("share_space_diff_", key), pc(pooled(x$composition[!x$same], x$configuration[!x$same])),
       "decomposition_space_landscapes.csv")
 }
+tsc <- tab("decomposition_share_time_space.csv")
+add("n_timespace", nrow(tsc), "decomposition_share_time_space.csv")
+add("n_space_more_comp", sum(tsc$share_space < tsc$share_time), "decomposition_share_time_space.csv")
+exc <- tsc$metric[tsc$share_space >= tsc$share_time]
+own_names <- c(surfscape_slac = "lacunarity", surfscape_sdq = "Sdq", surfscape_sdr = "Sdr",
+               surfscape_sr1 = "lag-1 autocorrelation", terra_moran = "Moran's I",
+               terra_geary = "Geary's C")
+gtp_names <- c(glcmtex_prob_contrast = "contrast", glcmtex_prob_dissimilarity = "dissimilarity",
+               glcmtex_prob_homogeneity = "homogeneity", glcmtex_prob_ASM = "angular second moment",
+               glcmtex_prob_entropy = "entropy", glcmtex_prob_mean = "mean",
+               glcmtex_prob_variance = "variance", glcmtex_prob_correlation = "correlation")
+stopifnot(all(exc %in% c(names(own_names), names(gtp_names))))
+and_list <- function(x) if (length(x) < 2) x else paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+phr <- c(unname(own_names[intersect(names(own_names), exc)]),
+         if (any(exc %in% names(gtp_names)))
+           paste("the equal-probability GLCM", and_list(unname(gtp_names[intersect(names(gtp_names), exc)]))))
+add("space_exceptions_phrase", and_list(phr), "decomposition_share_time_space.csv")
 dsw <- tab("decomposition_space_windows.csv")
 dsw$same <- dsw$stratum_a == dsw$stratum_b
 for (m in c("surfscape_sr1", "terra_moran", "surfscape_gcor", "surfscape_gcon",
@@ -243,6 +372,13 @@ for (m in c("surfscape_sr1", "terra_moran", "surfscape_gcor", "surfscape_gcon",
       "decomposition_space_windows.csv")
 }
 add("n_window_pairs", length(unique(paste(dsw$a, dsw$b))), "decomposition_space_windows.csv")
+if (file.exists(here("output", "tables", "decomposition_studyarea_dominance.csv"))) {
+  dd <- tab("decomposition_studyarea_dominance.csv")
+  add("map_sr1_config_dom", pc(dd$share_config_larger[dd$metric == "sr1"]),
+      "decomposition_studyarea_dominance.csv")
+  add("map_gcon_comp_dom", pc(1 - dd$share_config_larger[dd$metric == "gcon"]),
+      "decomposition_studyarea_dominance.csv")
+}
 sc <- tab("decomposition_time_scale.csv")
 for (m in c("sr1", "gcor", "gcon", "sdq", "slac")) for (w in c(5, 61)) {
   add(sprintf("scale_%s_w%d", m, w), pc(median(sc$share_config[sc$metric == m & sc$w == w],
@@ -255,8 +391,21 @@ rel <- ck$max_residual / ck$mad_total
 add("decomp_max_rel_residual", sci(max(rel[is.finite(rel) & ck$mad_total > 0])),
     "decomposition_check_simulated.csv")
 lim1 <- ck[ck$lambda == 0, ]
-add("decomp_lim_config_max", sci(max(lim1$max_abs_config / pmax(lim1$mad_total, 1e-300))),
-    "decomposition_check_simulated.csv")
+lim_max <- max(lim1$max_abs_config / pmax(lim1$mad_total, 1e-300))
+add("decomp_lim_config_max", sci(lim_max), "decomposition_check_simulated.csv")
+add("decomp_lim_phrase", if (lim_max == 0) "zero in every window" else
+  paste("at most", sci(lim_max), "of the mean absolute change"), "decomposition_check_simulated.csv")
+lim2 <- ck[ck$kappa == 0, ]
+add("decomp_lim_global_phrase", if (max(lim2$max_abs_global) == 0) "zero in every window" else
+  paste("at most", sci(max(lim2$max_abs_global / pmax(lim2$mad_total, 1e-300))),
+        "of the mean absolute change"), "decomposition_check_simulated.csv")
+tt30 <- tab("target_ties_check.csv")
+add("cells_landscapes_30", f0(sum(tt30$cells[tt30$grain == 30])), "target_ties_check.csv")
+if (file.exists(here("output", "tables", "extent_gtp_target_check.csv"))) {
+  gtc <- tab("extent_gtp_target_check.csv")
+  add("n_land_gtp_target", sum(gtc$max_rel_change > 0), "extent_gtp_target_check.csv")
+  add("gtp_target_max_rel", sci(max(gtc$max_rel_change)), "extent_gtp_target_check.csv")
+}
 tie <- tab("decomposition_check_ties.csv")
 trel <- abs(tie$config_random - tie$config_first) / abs(tie$total)
 add("ties_max_rel", sci(max(trel[is.finite(trel)])), "decomposition_check_ties.csv")

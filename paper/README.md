@@ -40,6 +40,10 @@ Rscript R/08_benchmark_units.R 2 2 &
 Each unit is saved in `output/rds/units/` and skipped if it exists, so an
 interrupted run can be resumed. `worker_chain.sh` and `serial_driver.sh` run
 the steps in two parallel processes and one sequential process.
+`run_chunk.sh <seconds> <worker> <nworkers>` runs the units of steps 09, 11, 10
+and 08 for one worker but starts no unit that would not finish within the given
+number of seconds, for computers on which a process may run only for a limited
+time; repeated calls complete all units.
 
 ## Steps
 
@@ -65,7 +69,7 @@ the steps in two parallel processes and one sequential process.
 | `17_redundancy.R`, `18_evenness.R` | correlations among metrics, room for arrangement |
 | `19_checks.R` | distinct values per window (rasterdiv), tied values |
 | `20_literature_survey.R` | survey of the studies citing two works on surface metrics |
-| `21_summaries.R` | ratios at matched magnitude, rank stability, bootstrap over landscapes |
+| `21_summaries.R` | ratios at matched magnitude, rank stability, bootstrap over landscapes, classes and responses by window size, shares of configuration over time and between landscapes |
 | `22_figures.R`, `23_tables.R` | figures and tables |
 | `24_numbers.R` | every number quoted in the text, with its source file |
 | `25_session_info.R` | software versions, input checksums and output lineage |

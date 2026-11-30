@@ -116,3 +116,11 @@ impl_label <- function(m) {
     x
   }, "", USE.NAMES = FALSE)
 }
+
+## Units of work are not started after the time given in the environment
+## variable UNIT_DEADLINE (seconds since the epoch), so that a run can be split
+## into calls of limited duration; finished units are kept.
+deadline_reached <- function(expected_seconds) {
+  d <- suppressWarnings(as.numeric(Sys.getenv("UNIT_DEADLINE", "")))
+  is.finite(d) && as.numeric(Sys.time()) + expected_seconds > d
+}

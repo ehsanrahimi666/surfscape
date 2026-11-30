@@ -16,11 +16,14 @@ sim <- sim_table()
 sw <- sim_windows()
 sw <- sw[sw$set == "bench15", ]
 
+## the windows of each simulated landscape are split into two units of five
 units <- rbind(
   data.frame(unit = paste0("bench_ndvi_", lands$landscape), type = "ndvi",
-             id = lands$landscape, seed = 400000L + seq_len(nrow(lands))),
-  data.frame(unit = paste0("bench_sim_", sim$id), type = "sim", id = sim$id,
-             seed = 300000L + 100L * sim$range + sim$rep))
+             id = lands$landscape, seed = 400000L + seq_len(nrow(lands)), part = 0L),
+  data.frame(unit = paste0("bench_sim_", rep(sim$id, each = 2L), "_h", 1:2), type = "sim",
+             id = rep(sim$id, each = 2L), seed = rep(300000L + 100L * sim$range + sim$rep,
+                                                     each = 2L) + c(0L, 50L),
+             part = rep(1:2, nrow(sim))))
 units <- units[units$type == "sim" | units$id %in% ws$landscape, ]
 if ("ndvi" %in% commandArgs(trailingOnly = TRUE)) units <- units[units$type == "ndvi", ]
 mine <- units[seq(wa[1], nrow(units), by = wa[2]), ]
@@ -29,6 +32,7 @@ for (i in seq_len(nrow(mine))) {
   u <- mine[i, ]
   f_out <- unit_file(u$unit)
   if (file.exists(f_out)) next
+  if (deadline_reached(if (u$type == "ndvi") 720 else 560)) break
   if (u$type == "ndvi") {
     z <- ndvi_landscape(u$id, "2013")
     z23 <- ndvi_landscape(u$id, "2023")
@@ -42,6 +46,8 @@ for (i in seq_len(nrow(mine))) {
     z <- rast(here(s$file_landscape))
     arrangement <- rast(here(s$file_arrangement))
     cells <- sw$cell[sw$id == u$id]
+    cells <- if (u$part == 1L) head(cells, ceiling(length(cells) / 2)) else
+      tail(cells, floor(length(cells) / 2))
     tests <- SIM_TESTS
     skew <- 2
     target <- NULL

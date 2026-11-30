@@ -10,7 +10,7 @@
 source(here::here("R", "common.R"))
 
 d <- read.csv(here("output", "tables", "strength_responses.csv"))
-mags <- c(0.25, 0.5)
+mags <- c(0.3, 0.4)
 interp <- function(x, y, at) {
   ok <- is.finite(x) & is.finite(y) & x > 0 & y > 0
   if (sum(ok) < 2L) return(rep(NA_real_, length(at)))
@@ -145,4 +145,102 @@ if (length(eu_files)) {
   ext$metric[grepl("^builtin", ext$set)] <- paste0("surfscape_", ext$metric[grepl("^builtin", ext$set)])
   write.csv(ext, here("output", "tables", "extent_grain_bootstrap.csv"), row.names = FALSE)
   message("extent and grain bootstrap: ", nrow(ext), " rows")
+}
+
+## (3) Share of configuration in the differences between landscapes against
+## that in the 2013-2023 change, at the landscape level, for every
+## implementation with a configurational component in either comparison
+pooled_share <- function(comp, conf) {
+  ok <- is.finite(comp) & is.finite(conf)
+  mean(abs(conf[ok])) / (mean(abs(conf[ok])) + mean(abs(comp[ok])))
+}
+has_config <- function(x) any(abs(x$configuration) > 1e-9 * pmax(abs(x$total), 1e-300))
+dtime <- read.csv(here("output", "tables", "decomposition_time_landscape.csv"))
+dspace <- read.csv(here("output", "tables", "decomposition_space_landscapes.csv"))
+tsc <- do.call(rbind, lapply(intersect(unique(dtime$metric), unique(dspace$metric)), function(m) {
+  a <- dtime[dtime$metric == m, ]
+  b <- dspace[dspace$metric == m, ]
+  if (!has_config(a) && !has_config(b)) return(NULL)
+  data.frame(metric = m, share_time = pooled_share(a$composition, a$configuration),
+             share_space = pooled_share(b$composition, b$configuration))
+}))
+write.csv(tsc, here("output", "tables", "decomposition_share_time_space.csv"), row.names = FALSE)
+print(tsc)
+
+## (4) Extent and grain: classes at every window size and grain compared with
+## the class in the 15-cell benchmark windows, and the change of the responses
+## from the smallest to the largest window
+es_file <- here("output", "tables", "extent_grain_summary.csv")
+if (file.exists(es_file)) {
+  es <- read.csv(es_file)
+  bm <- read.csv(here("output", "tables", "benchmark_main_summary.csv"))
+  bm <- bm[bm$stratum == "all", ]
+  main_class <- function(pool, metric, protocol) {
+    x <- bm$category[bm$pool == pool & bm$metric == metric & bm$protocol == protocol]
+    if (length(x)) x[1] else NA_character_
+  }
+  es$main_category <- mapply(main_class, es$pool, es$metric, es$protocol)
+  cc <- es[!is.na(es$main_category) & es$category != es$main_category,
+           c("pool", "grain", "scale", "protocol", "metric", "main_category", "category", "n_windows",
+             "permute_invariant", "shift_invariant", "scale_invariant", "reshape_invariant",
+             "target_invariant")]
+  write.csv(cc, here("output", "tables", "extent_class_changes.csv"), row.names = FALSE)
+  print(cc)
+  ## responses of the implementations that are mixed in the main benchmark, by window size
+  if (exists("ext")) {
+    ex <- ext[ext$set != "glcmtex_own" & ext$scale %in% paste0("w", SIZES), ]
+    ex$w <- as.integer(sub("^w", "", ex$scale))
+    mixed <- unique(bm$metric[bm$protocol == "fixed" & bm$category == "mixed"])
+    tr <- do.call(rbind, lapply(intersect(unique(ex$group), c("ndvi", "r03", "r10", "r30")), function(g) {
+      do.call(rbind, lapply(intersect(unique(ex$metric), mixed), function(m) {
+        x <- ex[ex$group == g & ex$metric == m, ]
+        p <- x[x$test == "permute", ]
+        p <- p[order(p$w), ]
+        cmp <- x[x$test != "permute", ]
+        if (nrow(p) < 2 || !nrow(cmp)) return(NULL)
+        cm <- tapply(cmp$response, cmp$w, max, na.rm = TRUE)
+        data.frame(group = g, metric = m,
+                   perm_first = p$response[1], perm_last = p$response[nrow(p)],
+                   perm_monotone = !is.unsorted(p$response),
+                   comp_first = cm[1], comp_last = cm[length(cm)])
+      }))
+    }))
+    tr$perm_fold <- tr$perm_last / tr$perm_first
+    tr$comp_fold <- tr$comp_last / tr$comp_first
+    write.csv(tr, here("output", "tables", "extent_response_trends.csv"), row.names = FALSE)
+    print(tr)
+  }
+}
+
+## (5) Equal-probability GLCM textures with grey levels set for each surface
+## (own-range protocol) at the landscape level: change caused by the observed
+## distribution change, which keeps the order of the values except among ties
+eg_files <- list.files(here("output", "rds", "units"), pattern = "^extent_ndvi_", full.names = TRUE)
+if (length(eg_files)) {
+  gt <- do.call(rbind, lapply(eg_files, function(p) {
+    u <- readRDS(p)
+    v <- u$results$landscape$glcmtex_own$values
+    m <- grep("_prob_", colnames(v$tests$target$obs), value = TRUE)
+    o <- v$tests$target$obs[, m, drop = FALSE]
+    d <- v$tests$target$pert[, m, drop = FALSE] - o
+    data.frame(landscape = u$unit$id, max_rel_change = max(abs(d) / pmax(abs(o), 1e-300)))
+  }))
+  write.csv(gt, here("output", "tables", "extent_gtp_target_check.csv"), row.names = FALSE)
+  print(gt[gt$max_rel_change > 0, ])
+}
+
+## (6) Study-area maps of the decomposition (15-cell windows): proportion of
+## cells in which the configurational part of the change is larger in absolute
+## value than the compositional part (global plus local)
+map_file <- here("output", "rasters", "decomposition_w15_studyarea.tif")
+if (file.exists(map_file)) {
+  dv <- terra::values(terra::rast(map_file))
+  dom <- do.call(rbind, lapply(c("sr1", "gcon"), function(m) {
+    comp <- dv[, paste0(m, "_global")] + dv[, paste0(m, "_local")]
+    conf <- dv[, paste0(m, "_config")]
+    ok <- is.finite(comp) & is.finite(conf)
+    data.frame(metric = m, n_cells = sum(ok), share_config_larger = mean(abs(conf[ok]) > abs(comp[ok])))
+  }))
+  write.csv(dom, here("output", "tables", "decomposition_studyarea_dominance.csv"), row.names = FALSE)
+  print(dom)
 }
